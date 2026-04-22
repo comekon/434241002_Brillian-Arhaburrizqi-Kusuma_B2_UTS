@@ -1,0 +1,9 @@
+import '../entities/user.dart';
+
+abstract class AuthRepository {
+  Future<User?> getCurrentUser();
+  Future<User> login(String username, String password);
+  Future<User> register(String username, String email, String password, String fullName);
+  Future<void> logout();
+  Future<void> resetPassword(String email);
+}
