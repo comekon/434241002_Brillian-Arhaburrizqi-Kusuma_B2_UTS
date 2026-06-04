@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../domain/entities/notification.dart';
 import '../../domain/repositories/notification_repository.dart';
-import '../../data/repositories/mock_notification_repository.dart';
+import '../../data/repositories/supabase_notification_repository.dart';
 
 class NotificationProvider extends ChangeNotifier {
-  final NotificationRepository _repository = MockNotificationRepository();
+  final NotificationRepository _repository = SupabaseNotificationRepository();
 
   List<TicketNotification> _notifications = [];
   bool _isLoading = false;
@@ -37,6 +37,27 @@ class NotificationProvider extends ChangeNotifier {
       _unreadCount = _notifications.where((n) => !n.isRead).length;
       notifyListeners();
     }
+  }
+
+  Future<TicketNotification> createNotification({
+    required String userId,
+    required String title,
+    required String message,
+    required NotificationType type,
+    required String ticketId,
+  }) async {
+    final notification = TicketNotification(
+      id: 'notif_${DateTime.now().millisecondsSinceEpoch}',
+      userId: userId,
+      title: title,
+      message: message,
+      type: type,
+      ticketId: ticketId,
+      createdAt: DateTime.now(),
+    );
+    final created = await _repository.createNotification(notification);
+    notifyListeners();
+    return created;
   }
 
   Future<void> markAllAsRead(String userId) async {

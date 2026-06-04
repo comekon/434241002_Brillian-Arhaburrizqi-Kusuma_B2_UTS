@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
 import '../../providers/notification_provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/notification.dart';
 
 class NotificationsScreen extends StatelessWidget {
@@ -36,6 +37,7 @@ class NotificationsScreen extends StatelessWidget {
                     itemBuilder: (context, index) {
                       return _NotificationCard(
                         notification: provider.notifications[index],
+                        colorIndex: index,
                         onTap: () {
                           provider.markAsRead(provider.notifications[index].id);
                           Navigator.pushNamed(
@@ -52,15 +54,42 @@ class NotificationsScreen extends StatelessWidget {
   }
 
   Widget _buildEmptyState(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.notifications_off_outlined, size: 80, color: colorScheme.onSurfaceVariant.withOpacity(0.5)),
-          const SizedBox(height: 16),
-          Text('No notifications', style: TextStyle(fontSize: 18, color: colorScheme.onSurfaceVariant)),
-        ],
+      child: Container(
+        margin: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
+        decoration: isDark
+            ? BoxDecoration(
+                color: AppTheme.darkLavender,
+                borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                border: Border.all(
+                  color: const Color(0xFF2A2A2A),
+                  width: 1.5,
+                ),
+              )
+            : AppTheme.bentoBox(isDark: isDark, colorIndex: 6),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.notifications_off_outlined,
+              size: 64,
+              color: isDark
+                  ? AppTheme.dkLavender
+                  : Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'No notifications',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -69,8 +98,13 @@ class NotificationsScreen extends StatelessWidget {
 class _NotificationCard extends StatelessWidget {
   final TicketNotification notification;
   final VoidCallback onTap;
+  final int colorIndex;
 
-  const _NotificationCard({required this.notification, required this.onTap});
+  const _NotificationCard({
+    required this.notification,
+    required this.onTap,
+    required this.colorIndex,
+  });
 
   IconData _iconForType(NotificationType type) {
     switch (type) {
@@ -90,77 +124,110 @@ class _NotificationCard extends StatelessWidget {
   Color _colorForType(NotificationType type) {
     switch (type) {
       case NotificationType.ticketCreated:
-        return Colors.blue;
+        return AppTheme.openColor;
       case NotificationType.ticketUpdated:
-        return Colors.orange;
+        return AppTheme.inProgressColor;
       case NotificationType.ticketAssigned:
-        return Colors.purple;
+        return const Color(0xFF8B7EC8);
       case NotificationType.ticketResolved:
-        return Colors.green;
+        return AppTheme.resolvedColor;
       case NotificationType.commentAdded:
-        return Colors.teal;
+        return const Color(0xFF6BA3A8);
+    }
+  }
+
+  Color _colorForTypeDark(NotificationType type) {
+    switch (type) {
+      case NotificationType.ticketCreated:
+        return AppTheme.dkPeriwinkle;
+      case NotificationType.ticketUpdated:
+        return AppTheme.dkLavender;
+      case NotificationType.ticketAssigned:
+        return const Color(0xFFB5AAFF);
+      case NotificationType.ticketResolved:
+        return AppTheme.dkMintGreen;
+      case NotificationType.commentAdded:
+        return AppTheme.dkSky;
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
-    final color = _colorForType(notification.type);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isDark ? _colorForTypeDark(notification.type) : _colorForType(notification.type);
 
-    return Card(
+    return Container(
       margin: const EdgeInsets.only(bottom: 12),
-      color: notification.isRead ? null : color.withOpacity(0.05),
+      padding: const EdgeInsets.all(16),
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkSurface,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(
+                color: const Color(0xFF2A2A2A),
+                width: 1.5,
+              ),
+            )
+          : AppTheme.bentoBox(isDark: isDark, colorIndex: colorIndex),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                backgroundColor: color.withOpacity(0.15),
-                child: Icon(_iconForType(notification.type), color: color, size: 20),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            notification.title,
-                            style: TextStyle(
-                              fontWeight: notification.isRead ? FontWeight.normal : FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        if (!notification.isRead)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      notification.message,
-                      style: TextStyle(fontSize: 13, color: colorScheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      DateFormat('MMM dd, yyyy HH:mm').format(notification.createdAt),
-                      style: TextStyle(fontSize: 11, color: colorScheme.onSurfaceVariant.withOpacity(0.7)),
-                    ),
-                  ],
+        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color,
+                borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                border: Border.all(
+                  color: isDark ? const Color(0xFFE0E0E0) : AppTheme.black,
+                  width: 2,
                 ),
               ),
-            ],
-          ),
+              child: Icon(_iconForType(notification.type), color: Colors.white, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          notification.title,
+                          style: TextStyle(
+                            fontWeight: notification.isRead ? FontWeight.normal : FontWeight.bold,
+                            fontSize: 15,
+                          ),
+                        ),
+                      ),
+                      if (!notification.isRead)
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(
+                            color: AppTheme.errorColor,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    notification.message,
+                    style: TextStyle(fontSize: 13, color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    DateFormat('MMM dd, yyyy HH:mm').format(notification.createdAt),
+                    style: TextStyle(fontSize: 11, color: Theme.of(context).colorScheme.onSurfaceVariant.withValues(alpha: 0.7)),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

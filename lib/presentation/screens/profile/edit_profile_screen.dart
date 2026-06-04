@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -44,7 +45,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profile updated successfully')),
+        const SnackBar(
+          content: Text('Profile updated successfully'),
+          backgroundColor: AppTheme.successColor,
+        ),
       );
       Navigator.pop(context);
     } else {
@@ -56,6 +60,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Profile')),
       body: SingleChildScrollView(
@@ -65,10 +70,32 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           child: Column(
             children: [
               const SizedBox(height: 16),
-              CircleAvatar(
-                radius: 50,
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                child: Icon(Icons.person, size: 50, color: Theme.of(context).colorScheme.primary),
+              // Avatar container — dark mode: dark surface with subtle sky tint
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: isDark
+                    ? BoxDecoration(
+                        color: AppTheme.darkSkyBlue,
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                        border: Border.all(
+                          color: const Color(0xFF2A2A2A),
+                          width: 1.5,
+                        ),
+                      )
+                    : AppTheme.bentoBox(isDark: isDark, colorIndex: 4),
+                child: Column(
+                  children: [
+                    CircleAvatar(
+                      radius: 50,
+                      backgroundColor: isDark ? AppTheme.darkSurfaceAlt : AppTheme.background,
+                      child: Icon(
+                        Icons.person,
+                        size: 50,
+                        color: isDark ? AppTheme.dkSky : AppTheme.black,
+                      ),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 32),
               TextFormField(
@@ -76,7 +103,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Full Name',
                   prefixIcon: Icon(Icons.person_outline),
-                  border: OutlineInputBorder(),
                 ),
                 validator: (v) => v == null || v.trim().isEmpty ? 'Name is required' : null,
               ),
@@ -86,7 +112,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Email',
                   prefixIcon: Icon(Icons.email_outlined),
-                  border: OutlineInputBorder(),
                 ),
                 keyboardType: TextInputType.emailAddress,
                 validator: (v) {
@@ -99,10 +124,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 50,
-                child: FilledButton(
+                child: ElevatedButton(
                   onPressed: _isSaving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark ? AppTheme.dkMintGreen : AppTheme.lime,
+                    foregroundColor: AppTheme.black,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      side: isDark ? AppTheme.borderDark : AppTheme.border,
+                    ),
+                  ),
                   child: _isSaving
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.black),
+                        )
                       : const Text('Save Changes'),
                 ),
               ),

@@ -23,9 +23,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final authProvider = context.read<AuthProvider>();
-      context.read<TicketProvider>().loadStatistics();
+      context.read<TicketProvider>().loadStatistics(
+        role: authProvider.user?.role,
+        userId: authProvider.user?.id,
+      );
       context.read<TicketProvider>().loadTickets(
-        userId: authProvider.canManageTickets ? null : authProvider.user?.id,
+        role: authProvider.user?.role,
+        userId: authProvider.user?.id,
       );
       context.read<NotificationProvider>().loadNotifications(
         authProvider.user?.id ?? '',
@@ -41,7 +45,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    context.read<AuthProvider>().user; // Trigger rebuild on auth changes
+    context.read<AuthProvider>().user;
 
     final screens = [
       const _DashboardHomeTab(),
@@ -96,10 +100,12 @@ class _DashboardHomeTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = context.read<AuthProvider>().user;
     final ticketProvider = context.watch<TicketProvider>();
+    final notificationProvider = context.watch<NotificationProvider>();
     final stats = ticketProvider.statistics;
+    final textMutedColor = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -108,41 +114,92 @@ class _DashboardHomeTab extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 8),
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 28,
-                  backgroundColor: colorScheme.primaryContainer,
-                  child: Icon(Icons.person, color: colorScheme.primary),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Welcome back,',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        user?.fullName ?? 'User',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
+            // Welcome header — sky blue bento (colorIndex 4)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: isDark
+                  ? BoxDecoration(
+                      color: AppTheme.darkSurface,
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+                    )
+                  : AppTheme.bentoBox(isDark: false, colorIndex: 4),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: isDark ? AppTheme.darkSurfaceAlt : AppTheme.surface,
+                    child: Icon(
+                      Icons.person,
+                      color: isDark ? AppTheme.lime : AppTheme.textPrimary,
+                    ),
                   ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.notifications_outlined),
-                  onPressed: () {
-                    Navigator.pushNamed(context, '/notifications');
-                  },
-                ),
-              ],
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Welcome back,',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: textMutedColor,
+                          ),
+                        ),
+                        Text(
+                          user?.fullName ?? 'User',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () => Navigator.pushNamed(context, '/notifications'),
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      child: Stack(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: isDark
+                                ? BoxDecoration(
+                                    color: AppTheme.darkSurfaceAlt,
+                                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                                    border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+                                  )
+                                : AppTheme.bentoBox(isDark: false, colorIndex: 2, shadow: false),
+                            child: Icon(
+                              Icons.notifications_outlined,
+                              color: isDark ? AppTheme.darkTextPrimary : null,
+                            ),
+                          ),
+                          if (notificationProvider.unreadCount > 0)
+                            Positioned(
+                              right: 6,
+                              top: 6,
+                              child: Container(
+                                width: 10,
+                                height: 10,
+                                decoration: BoxDecoration(
+                                  color: AppTheme.errorColor,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: isDark ? AppTheme.darkSurfaceAlt : AppTheme.mint,
+                                    width: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
             Text(
@@ -152,7 +209,7 @@ class _DashboardHomeTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            _buildStatisticsGrid(stats, colorScheme),
+            _buildStatisticsGrid(stats, isDark),
             const SizedBox(height: 24),
             Text(
               'Recent Tickets',
@@ -164,7 +221,7 @@ class _DashboardHomeTab extends StatelessWidget {
             if (ticketProvider.isLoading)
               const Center(child: CircularProgressIndicator())
             else if (ticketProvider.tickets.isEmpty)
-              _buildEmptyState(colorScheme)
+              _buildEmptyState(context, isDark)
             else
               ListView.builder(
                 shrinkWrap: true,
@@ -173,6 +230,7 @@ class _DashboardHomeTab extends StatelessWidget {
                 itemBuilder: (context, index) {
                   return TicketCard(
                     ticket: ticketProvider.tickets[index],
+                    colorIndex: index,
                     onTap: () {
                       Navigator.pushNamed(
                         context,
@@ -189,12 +247,13 @@ class _DashboardHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildStatisticsGrid(Map<String, int> stats, ColorScheme colorScheme) {
+  Widget _buildStatisticsGrid(Map<String, int> stats, bool isDark) {
     final total = stats['total'] ?? 0;
     final open = stats['open'] ?? 0;
     final inProgress = stats['inProgress'] ?? 0;
     final resolved = stats['resolved'] ?? 0;
 
+    // Stat cards: skyBlue(4), coral(3), peach(6), mint(2)
     return Column(
       children: [
         Row(
@@ -204,7 +263,10 @@ class _DashboardHomeTab extends StatelessWidget {
                 title: 'Total Tickets',
                 value: total.toString(),
                 icon: Icons.confirmation_num,
-                color: colorScheme.primary,
+                accentColor: const Color(0xFF4A90D9),
+                isDark: isDark,
+                colorIndex: 4,
+                accentIndex: 0, // periwinkle
               ),
             ),
             const SizedBox(width: 12),
@@ -213,7 +275,10 @@ class _DashboardHomeTab extends StatelessWidget {
                 title: 'Open',
                 value: open.toString(),
                 icon: Icons.folder_open,
-                color: AppTheme.openColor,
+                accentColor: AppTheme.openColor,
+                isDark: isDark,
+                colorIndex: 3,
+                accentIndex: 1, // coral pink
               ),
             ),
           ],
@@ -226,7 +291,10 @@ class _DashboardHomeTab extends StatelessWidget {
                 title: 'In Progress',
                 value: inProgress.toString(),
                 icon: Icons.pending_actions,
-                color: AppTheme.inProgressColor,
+                accentColor: AppTheme.inProgressColor,
+                isDark: isDark,
+                colorIndex: 6,
+                accentIndex: 2, // lavender
               ),
             ),
             const SizedBox(width: 12),
@@ -235,7 +303,10 @@ class _DashboardHomeTab extends StatelessWidget {
                 title: 'Resolved',
                 value: resolved.toString(),
                 icon: Icons.check_circle,
-                color: AppTheme.resolvedColor,
+                accentColor: AppTheme.resolvedColor,
+                isDark: isDark,
+                colorIndex: 2,
+                accentIndex: 3, // mint green
               ),
             ),
           ],
@@ -244,26 +315,32 @@ class _DashboardHomeTab extends StatelessWidget {
     );
   }
 
-  Widget _buildEmptyState(ColorScheme colorScheme) {
+  Widget _buildEmptyState(BuildContext context, bool isDark) {
+    final textMutedColor = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
+
     return Container(
       padding: const EdgeInsets.all(32),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(16),
-      ),
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkSurface,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: false, colorIndex: 9), // sage
       child: Column(
         children: [
           Icon(
             Icons.inbox_outlined,
             size: 64,
-            color: colorScheme.onSurfaceVariant.withOpacity(0.5),
+            color: textMutedColor.withValues(alpha: 0.5),
           ),
           const SizedBox(height: 16),
           Text(
             'No tickets yet',
             style: TextStyle(
               fontSize: 16,
-              color: colorScheme.onSurfaceVariant,
+              color: textMutedColor,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 8),
@@ -271,7 +348,7 @@ class _DashboardHomeTab extends StatelessWidget {
             'Create your first ticket to get started',
             style: TextStyle(
               fontSize: 14,
-              color: colorScheme.onSurfaceVariant.withOpacity(0.7),
+              color: textMutedColor.withValues(alpha: 0.7),
             ),
           ),
         ],
@@ -284,41 +361,60 @@ class _StatCard extends StatelessWidget {
   final String title;
   final String value;
   final IconData icon;
-  final Color color;
+  final Color accentColor;
+  final bool isDark;
+  final int colorIndex;
+  final int accentIndex;
 
   const _StatCard({
     required this.title,
     required this.value,
     required this.icon,
-    required this.color,
+    required this.accentColor,
+    required this.isDark,
+    required this.colorIndex,
+    required this.accentIndex,
   });
 
   @override
   Widget build(BuildContext context) {
+    final textMutedColor = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
+
+    // Darker shade for the icon container in dark mode
+    final iconBgColor = isDark
+        ? Color.lerp(AppTheme.darkAccentColors[accentIndex % AppTheme.darkAccentColors.length], Colors.black, 0.25)!
+        : accentColor;
+
     return Container(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: color.withOpacity(0.2)),
-      ),
+      decoration: isDark
+          ? AppTheme.darkAccentBox(accentIndex: accentIndex)
+          : AppTheme.bentoBox(isDark: false, colorIndex: colorIndex),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: color, size: 28),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: iconBgColor,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+            ),
+            child: Icon(icon, color: isDark ? Colors.black : Colors.white, size: 20),
+          ),
           const SizedBox(height: 12),
           Text(
             value,
             style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-              fontWeight: FontWeight.bold,
-              color: color,
+              fontWeight: FontWeight.w700,
+              color: isDark ? AppTheme.black : accentColor,
             ),
           ),
           Text(
             title,
             style: TextStyle(
               fontSize: 12,
-              color: color.withOpacity(0.8),
+              fontWeight: FontWeight.w600,
+              color: isDark ? AppTheme.black : textMutedColor,
             ),
           ),
         ],
@@ -345,31 +441,43 @@ class _TicketsTabState extends State<_TicketsTab> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return SafeArea(
       child: Column(
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Search tickets...',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    context.read<TicketProvider>().setSearchQuery('');
-                    _searchController.clear();
-                  },
+            child: Container(
+              // Search bar in a bento box (colorIndex 5 = lemon)
+              decoration: isDark
+                  ? BoxDecoration(
+                      color: AppTheme.darkSurfaceAlt,
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+                    )
+                  : AppTheme.bentoBox(isDark: false, colorIndex: 5),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: 'Search tickets...',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: IconButton(
+                    icon: const Icon(Icons.clear),
+                    onPressed: () {
+                      context.read<TicketProvider>().setSearchQuery('');
+                      _searchController.clear();
+                    },
+                  ),
+                  filled: true,
+                  fillColor: AppTheme.bentoColor(5, isDark),
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
                 ),
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
+                onChanged: (value) {
+                  context.read<TicketProvider>().setSearchQuery(value);
+                },
               ),
-              onChanged: (value) {
-                context.read<TicketProvider>().setSearchQuery(value);
-              },
             ),
           ),
           _buildFilterChips(context),
@@ -385,13 +493,17 @@ class _TicketsTabState extends State<_TicketsTab> {
                 }
 
                 return RefreshIndicator(
-                  onRefresh: () => provider.loadTickets(),
+                  onRefresh: () => provider.loadTickets(
+                    role: context.read<AuthProvider>().user?.role,
+                    userId: context.read<AuthProvider>().user?.id,
+                  ),
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
                     itemCount: provider.tickets.length,
                     itemBuilder: (context, index) {
                       return TicketCard(
                         ticket: provider.tickets[index],
+                        colorIndex: index,
                         onTap: () {
                           Navigator.pushNamed(
                             context,
@@ -413,50 +525,39 @@ class _TicketsTabState extends State<_TicketsTab> {
 
   Widget _buildFilterChips(BuildContext context) {
     final provider = context.watch<TicketProvider>();
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? const Color(0xFFE0E0E0) : AppTheme.black;
+    final unselectedBg = isDark ? AppTheme.darkSurfaceAlt : AppTheme.surface;
+    final unselectedText = isDark ? const Color(0xFFE0E0E0) : AppTheme.textPrimary;
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
-          FilterChip(
-            label: const Text('All'),
-            selected: provider.filterStatus == null,
-            selectedColor: colorScheme.primary.withValues(alpha: 0.15),
-            labelStyle: TextStyle(
-              color: provider.filterStatus == null
-                  ? colorScheme.primary
-                  : colorScheme.onSurface,
-              fontWeight: provider.filterStatus == null
-                  ? FontWeight.w600
-                  : FontWeight.normal,
-            ),
-            side: BorderSide(
-              color: provider.filterStatus == null
-                  ? colorScheme.primary
-                  : colorScheme.outline,
-            ),
-            onSelected: (_) => provider.clearFilter(),
+          _buildBentoChip(
+            label: 'All',
+            isSelected: provider.filterStatus == null,
+            selectedColor: isDark ? const Color(0xFFF5C542) : AppTheme.black,
+            isDark: isDark,
+            borderColor: borderColor,
+            unselectedBg: unselectedBg,
+            unselectedText: unselectedText,
+            onTap: () => provider.clearFilter(),
           ),
           const SizedBox(width: 8),
           ...TicketStatus.values.map((status) {
-            final isSelected = provider.filterStatus == status;
             return Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilterChip(
-                label: Text(status.label),
-                selected: isSelected,
-                selectedColor: status.color.withValues(alpha: 0.15),
-                checkmarkColor: status.color,
-                labelStyle: TextStyle(
-                  color: isSelected ? status.color : colorScheme.onSurface,
-                  fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
-                ),
-                side: BorderSide(
-                  color: isSelected ? status.color : colorScheme.outline,
-                ),
-                onSelected: (_) => provider.setFilterStatus(
+              child: _buildBentoChip(
+                label: status.label,
+                isSelected: provider.filterStatus == status,
+                selectedColor: status.color,
+                isDark: isDark,
+                borderColor: borderColor,
+                unselectedBg: unselectedBg,
+                unselectedText: unselectedText,
+                onTap: () => provider.setFilterStatus(
                   provider.filterStatus == status ? null : status,
                 ),
               ),
@@ -467,26 +568,77 @@ class _TicketsTabState extends State<_TicketsTab> {
     );
   }
 
+  Widget _buildBentoChip({
+    required String label,
+    required bool isSelected,
+    required Color selectedColor,
+    required bool isDark,
+    required Color borderColor,
+    required Color unselectedBg,
+    required Color unselectedText,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? selectedColor : unselectedBg,
+          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+          border: Border.all(
+            color: isSelected ? selectedColor : borderColor,
+            width: AppTheme.borderWidth,
+          ),
+          boxShadow: isSelected
+              ? (isDark ? [] : AppTheme.stickerShadow)
+              : null,
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: isSelected ? (isDark ? AppTheme.black : Colors.white) : unselectedText,
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildEmptyState(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textMutedColor = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
+
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.inbox_outlined,
-            size: 80,
-            color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'No tickets found',
-            style: TextStyle(
-              fontSize: 18,
-              color: colorScheme.onSurfaceVariant,
+      child: Container(
+        margin: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(32),
+        decoration: isDark
+            ? BoxDecoration(
+                color: AppTheme.darkSurface,
+                borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+              )
+            : AppTheme.bentoBox(isDark: false, colorIndex: 9), // sage
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.inbox_outlined,
+              size: 64,
+              color: textMutedColor.withValues(alpha: 0.5),
             ),
-          ),
-        ],
+            const SizedBox(height: 16),
+            Text(
+              'No tickets found',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w600,
+                color: textMutedColor,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -497,11 +649,12 @@ class _HistoryTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tickets = context.watch<TicketProvider>().tickets;
     final resolvedTickets = tickets.where((t) =>
       t.status == TicketStatus.resolved || t.status == TicketStatus.closed
     ).toList();
+    final textMutedColor = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
 
     return SafeArea(
       child: Column(
@@ -509,40 +662,72 @@ class _HistoryTab extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: Text(
-              'Ticket History',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              // History tab header: mint bento (colorIndex 2)
+              decoration: isDark
+                  ? BoxDecoration(
+                      color: AppTheme.darkSurface,
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+                    )
+                  : AppTheme.bentoBox(isDark: false, colorIndex: 2),
+              child: Row(
+                children: [
+                  Icon(Icons.history, color: AppTheme.resolvedColor),
+                  const SizedBox(width: 12),
+                  Text(
+                    'Ticket History',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
           Expanded(
             child: resolvedTickets.isEmpty
                 ? Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.history_toggle_off_outlined,
-                          size: 80,
-                          color: colorScheme.onSurfaceVariant.withOpacity(0.5),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'No resolved tickets yet',
-                          style: TextStyle(
-                            color: colorScheme.onSurfaceVariant,
+                    child: Container(
+                      margin: const EdgeInsets.all(32),
+                      padding: const EdgeInsets.all(32),
+                      // Empty states: sage color (colorIndex 9)
+                      decoration: isDark
+                          ? BoxDecoration(
+                              color: AppTheme.darkSurface,
+                              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+                            )
+                          : AppTheme.bentoBox(isDark: false, colorIndex: 9),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.history_toggle_off_outlined,
+                            size: 64,
+                            color: textMutedColor.withValues(alpha: 0.5),
                           ),
-                        ),
-                      ],
+                          const SizedBox(height: 16),
+                          Text(
+                            'No resolved tickets yet',
+                            style: TextStyle(
+                              color: textMutedColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   )
                 : ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
                     itemCount: resolvedTickets.length,
                     itemBuilder: (context, index) {
                       return TicketCard(
                         ticket: resolvedTickets[index],
+                        colorIndex: index + 2,
                         onTap: () {
                           Navigator.pushNamed(
                             context,
@@ -565,9 +750,10 @@ class _ProfileTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = context.read<AuthProvider>().user;
     final themeProvider = context.watch<ThemeProvider>();
+    final textMutedColor = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
 
     return SafeArea(
       child: SingleChildScrollView(
@@ -575,29 +761,45 @@ class _ProfileTab extends StatelessWidget {
         child: Column(
           children: [
             const SizedBox(height: 16),
-            CircleAvatar(
-              radius: 50,
-              backgroundColor: colorScheme.primaryContainer,
-              child: Icon(
-                Icons.person,
-                size: 50,
-                color: colorScheme.primary,
+            // Profile header: sky blue bento (colorIndex 4)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(24),
+              decoration: isDark
+                  ? BoxDecoration(
+                      color: AppTheme.darkSurface,
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+                    )
+                  : AppTheme.bentoBox(isDark: false, colorIndex: 4),
+              child: Column(
+                children: [
+                  CircleAvatar(
+                    radius: 50,
+                    backgroundColor: isDark ? AppTheme.darkSurfaceAlt : AppTheme.surface,
+                    child: Icon(
+                      Icons.person,
+                      size: 50,
+                      color: isDark ? AppTheme.lime : AppTheme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    user?.fullName ?? 'User',
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 16),
-            Text(
-              user?.fullName ?? 'User',
-              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 32),
-            _buildSectionTitle(context, 'Preferences'),
+            const SizedBox(height: 24),
+            _buildSectionTitle(context, 'Preferences', textMutedColor),
             _buildSettingsCard([
               _buildThemeTile(context, themeProvider),
-            ]),
+            ], isDark, 6), // peach
             const SizedBox(height: 16),
-            _buildSectionTitle(context, 'Account'),
+            _buildSectionTitle(context, 'Account', textMutedColor),
             _buildSettingsCard([
               _buildListTile(
                 icon: Icons.person_outline,
@@ -614,9 +816,9 @@ class _ProfileTab extends StatelessWidget {
                 title: 'Notifications',
                 onTap: () => Navigator.pushNamed(context, '/notifications'),
               ),
-            ]),
+            ], isDark, 1), // cream
             const SizedBox(height: 16),
-            _buildSectionTitle(context, 'Support'),
+            _buildSectionTitle(context, 'Support', textMutedColor),
             _buildSettingsCard([
               _buildListTile(
                 icon: Icons.help_outline,
@@ -634,7 +836,7 @@ class _ProfileTab extends StatelessWidget {
                 subtitle: 'Version 1.0.0',
                 onTap: () => Navigator.pushNamed(context, '/about'),
               ),
-            ]),
+            ], isDark, 7), // lavender
             const SizedBox(height: 24),
             SizedBox(
               width: double.infinity,
@@ -648,8 +850,8 @@ class _ProfileTab extends StatelessWidget {
                 icon: const Icon(Icons.logout),
                 label: const Text('Logout'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: colorScheme.error,
-                  foregroundColor: colorScheme.onError,
+                  backgroundColor: AppTheme.errorColor,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
               ),
@@ -660,22 +862,28 @@ class _ProfileTab extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionTitle(BuildContext context, String title) {
+  Widget _buildSectionTitle(BuildContext context, String title, Color textColor) {
     return Padding(
       padding: const EdgeInsets.only(left: 8, bottom: 8),
       child: Text(
         title,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
+          color: textColor,
           fontWeight: FontWeight.w600,
         ),
       ),
     );
   }
 
-  Widget _buildSettingsCard(List<Widget> children) {
-    return Card(
-      margin: EdgeInsets.zero,
+  Widget _buildSettingsCard(List<Widget> children, bool isDark, int colorIndex) {
+    return Container(
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkSurface,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: false, colorIndex: colorIndex),
       child: Column(
         children: children,
       ),

@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/ticket_provider.dart';
+import '../../providers/notification_provider.dart';
+import '../../../domain/entities/notification.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/ticket.dart';
 import 'dart:io';
@@ -94,18 +96,29 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
       priority: _selectedPriority,
       createdBy: authProvider.user!.id,
       createdAt: DateTime.now(),
-      attachments: _attachments.map((f) => f.path).toList(),
     );
 
-    final success = await ticketProvider.createTicket(ticket);
+    final success = await ticketProvider.createTicket(ticket, attachmentFiles: _attachments);
 
     if (!mounted) return;
 
     if (success) {
+      final notificationProvider = context.read<NotificationProvider>();
+      final admins = await authProvider.getAdminUsers();
+      for (final admin in admins) {
+        await notificationProvider.createNotification(
+          userId: admin.id,
+          title: 'Tiket Baru',
+          message: '${authProvider.user!.fullName} membuat tiket "${ticket.title}".',
+          type: NotificationType.ticketCreated,
+          ticketId: ticketProvider.tickets.first.id,
+        );
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Ticket created successfully!'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.successColor,
         ),
       );
       Navigator.pop(context);
@@ -121,6 +134,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final colorScheme = Theme.of(context).colorScheme;
     final ticketProvider = context.watch<TicketProvider>();
 
@@ -137,10 +151,25 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Ticket Information',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                // Header — dark mode: dark surface with subtle sky tint
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: isDark
+                      ? BoxDecoration(
+                          color: AppTheme.darkSkyBlue,
+                          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                          border: Border.all(
+                            color: const Color(0xFF2A2A2A),
+                            width: 1.5,
+                          ),
+                        )
+                      : AppTheme.bentoBox(isDark: isDark, colorIndex: 4),
+                  child: Text(
+                    'Ticket Information',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -185,6 +214,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
                   'Priority',
                   style: TextStyle(
                     fontSize: 12,
+                    fontWeight: FontWeight.w600,
                     color: colorScheme.onSurfaceVariant,
                   ),
                 ),
@@ -211,32 +241,55 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
-                Text(
-                  'Attachments',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                // Attachments section — dark mode: dark surface with subtle peach tint
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: isDark
+                      ? BoxDecoration(
+                          color: AppTheme.darkPeach,
+                          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                          border: Border.all(
+                            color: const Color(0xFF2A2A2A),
+                            width: 1.5,
+                          ),
+                        )
+                      : AppTheme.bentoBox(isDark: isDark, colorIndex: 7),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Attachments',
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Add photos or files to help us understand your issue better',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _buildAttachmentSection(),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'Add photos or files to help us understand your issue better',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                _buildAttachmentSection(),
                 const SizedBox(height: 32),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: ticketProvider.isLoading ? null : _submitTicket,
                     icon: ticketProvider.isLoading
-                        ? const SizedBox(
+                        ? SizedBox(
                             height: 20,
                             width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: isDark ? AppTheme.black : AppTheme.black,
+                            ),
                           )
                         : const Icon(Icons.send),
                     label: Text(
@@ -244,7 +297,13 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     style: ElevatedButton.styleFrom(
+                      backgroundColor: isDark ? AppTheme.dkMintGreen : AppTheme.lime,
+                      foregroundColor: AppTheme.black,
                       padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                        side: isDark ? AppTheme.borderDark : AppTheme.border,
+                      ),
                     ),
                   ),
                 ),
@@ -257,6 +316,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
   }
 
   Widget _buildPrioritySelector() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       children: TicketPriority.values.map((priority) {
         final isSelected = _selectedPriority == priority;
@@ -272,27 +332,34 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
               child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
-                  color: isSelected ? priority.color.withOpacity(0.2) : Colors.transparent,
+                  color: isSelected
+                      ? priority.color
+                      : AppTheme.surface,
                   border: Border.all(
-                    color: isSelected ? priority.color : Colors.grey.shade300,
-                    width: isSelected ? 2 : 1,
+                    color: isSelected
+                        ? priority.color
+                        : (isDark ? const Color(0xFF555555) : AppTheme.black),
+                    width: 2,
                   ),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                  boxShadow: isSelected
+                      ? (isDark ? AppTheme.stickerShadowDark : AppTheme.stickerShadow)
+                      : null,
                 ),
                 child: Column(
                   children: [
                     Icon(
                       Icons.flag,
                       size: 20,
-                      color: isSelected ? priority.color : Colors.grey,
+                      color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(height: 4),
                     Text(
                       priority.label,
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                        color: isSelected ? priority.color : Colors.grey.shade600,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected ? Colors.white : Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
                   ],
@@ -306,6 +373,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
   }
 
   Widget _buildAttachmentSection() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
         if (_attachments.isNotEmpty)
@@ -322,7 +390,11 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
                       height: 100,
                       margin: const EdgeInsets.only(right: 8),
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                        border: Border.all(
+                          color: isDark ? const Color(0xFFE0E0E0) : AppTheme.black,
+                          width: AppTheme.borderWidth,
+                        ),
                         image: DecorationImage(
                           image: FileImage(_attachments[index]),
                           fit: BoxFit.cover,
@@ -341,7 +413,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: const BoxDecoration(
-                            color: Colors.red,
+                            color: AppTheme.errorColor,
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(Icons.close, size: 16, color: Colors.white),

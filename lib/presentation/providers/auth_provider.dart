@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../domain/entities/user.dart';
 import '../../domain/repositories/auth_repository.dart';
-import '../../data/repositories/mock_auth_repository.dart';
+import '../../data/repositories/supabase_auth_repository.dart';
 
 class AuthProvider extends ChangeNotifier {
-  final AuthRepository _authRepository = MockAuthRepository();
+  final AuthRepository _authRepository = SupabaseAuthRepository();
 
   User? _user;
   bool _isLoading = false;
@@ -97,6 +97,14 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<List<User>> getHelpdeskUsers() async {
+    return await _authRepository.getHelpdeskUsers();
+  }
+
+  Future<List<User>> getAdminUsers() async {
+    return await _authRepository.getAdminUsers();
+  }
+
   void clearError() {
     _error = null;
     notifyListeners();
@@ -107,7 +115,10 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await Future.delayed(const Duration(milliseconds: 500));
+      final userId = _user?.id;
+      if (userId == null) throw Exception('Not logged in');
+
+      await (_authRepository as dynamic).updatePassword(userId, currentPassword, newPassword);
       _error = null;
       return true;
     } catch (e) {

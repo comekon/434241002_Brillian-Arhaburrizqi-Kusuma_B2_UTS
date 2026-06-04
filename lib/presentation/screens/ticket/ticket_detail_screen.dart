@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:intl/intl.dart';
+import 'dart:io';
 import '../../providers/auth_provider.dart';
 import '../../providers/ticket_provider.dart';
+import '../../providers/notification_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/ticket.dart';
+import '../../../domain/entities/notification.dart';
 
 class TicketDetailScreen extends StatefulWidget {
   final String ticketId;
@@ -46,6 +49,28 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     );
 
     if (success && mounted) {
+      final notificationProvider = context.read<NotificationProvider>();
+      final ticket = ticketProvider.selectedTicket!;
+
+      if (authProvider.user!.id != ticket.createdBy) {
+        await notificationProvider.createNotification(
+          userId: ticket.createdBy,
+          title: 'Komentar Baru',
+          message: '${authProvider.user!.fullName} menambahkan komentar pada tiket "${ticket.title}".',
+          type: NotificationType.commentAdded,
+          ticketId: ticket.id,
+        );
+      }
+      if (ticket.assignedTo != null && authProvider.user!.id != ticket.assignedTo) {
+        await notificationProvider.createNotification(
+          userId: ticket.assignedTo!,
+          title: 'Komentar Baru',
+          message: '${authProvider.user!.fullName} menambahkan komentar pada tiket "${ticket.title}".',
+          type: NotificationType.commentAdded,
+          ticketId: ticket.id,
+        );
+      }
+
       _commentController.clear();
       FocusScope.of(context).unfocus();
     }
@@ -68,13 +93,11 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       appBar: AppBar(
         title: const Text('Ticket Details'),
         actions: [
-          if (authProvider.canManageTickets && ticket.assignedTo == null)
+          if (authProvider.isAdmin && ticket.assignedTo == null)
             IconButton(
               icon: const Icon(Icons.person_add),
-              tooltip: 'Assign to me',
-              onPressed: () async {
-                await ticketProvider.assignTicket(ticket.id, authProvider.user!.id);
-              },
+              tooltip: 'Assign to Helpdesk',
+              onPressed: () => _showHelpdeskPicker(context, ticket),
             ),
         ],
       ),
@@ -96,6 +119,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     _buildAttachmentsCard(context, ticket),
                   if (ticket.attachments.isNotEmpty)
                     const SizedBox(height: 16),
+                  if (ticket.history.isNotEmpty)
+                    _buildTimelineCard(context, ticket),
+                  if (ticket.history.isNotEmpty)
+                    const SizedBox(height: 16),
                   _buildCommentsSection(context, ticket),
                 ],
               ),
@@ -109,31 +136,43 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   }
 
   Widget _buildHeader(BuildContext context, Ticket ticket) {
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                ticket.id,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: isDark
+          ? BoxDecoration(
+              color: const Color(0xFF1C1B1B),
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: isDark, colorIndex: 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  ticket.id,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                ticket.title,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
+                const SizedBox(height: 4),
+                Text(
+                  ticket.title,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        _buildStatusChip(context, ticket),
-      ],
+          _buildStatusChip(context, ticket),
+        ],
+      ),
     );
   }
 
@@ -148,28 +187,99 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: status.color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: status.color.withOpacity(0.3)),
+          color: status.color,
+          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+          border: Border.all(
+            color: status.color,
+            width: AppTheme.borderWidth,
+          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.circle, size: 8, color: status.color),
+            const Icon(Icons.circle, size: 8, color: Colors.white),
             const SizedBox(width: 6),
             Text(
               status.label,
-              style: TextStyle(
+              style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: status.color,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
               ),
             ),
             if (canManage) ...[
               const SizedBox(width: 4),
-              Icon(Icons.arrow_drop_down, size: 16, color: status.color),
+              const Icon(Icons.arrow_drop_down, size: 16, color: Colors.white),
             ],
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showHelpdeskPicker(BuildContext context, Ticket ticket) async {
+    final authProvider = context.read<AuthProvider>();
+    final ticketProvider = context.read<TicketProvider>();
+
+    final helpdeskUsers = await authProvider.getHelpdeskUsers();
+
+    if (!mounted) return;
+    if (helpdeskUsers.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No helpdesk staff available')),
+      );
+      return;
+    }
+
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Assign to Helpdesk',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 16),
+              ...helpdeskUsers.map((user) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: ListTile(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    tileColor: Theme.of(context).colorScheme.primaryContainer.withValues(alpha: 0.3),
+                    leading: CircleAvatar(
+                      backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                      child: Icon(Icons.headset_mic, color: Theme.of(context).colorScheme.primary, size: 20),
+                    ),
+                    title: Text(user.fullName),
+                    subtitle: Text(user.email),
+                    onTap: () {
+                      Navigator.pop(context);
+                      ticketProvider.assignTicket(ticket.id, user.id);
+                      context.read<NotificationProvider>().createNotification(
+                        userId: user.id,
+                        title: 'Tiket Ditugaskan',
+                        message: 'Admin menugaskan tiket "${ticket.title}" kepada Anda.',
+                        type: NotificationType.ticketAssigned,
+                        ticketId: ticket.id,
+                      );
+                    },
+                  ),
+                );
+              }),
+            ],
+          ),
         ),
       ),
     );
@@ -205,7 +315,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    tileColor: status.color.withOpacity(0.08),
+                    tileColor: status.color.withValues(alpha: 0.08),
                     leading: Icon(Icons.circle, color: status.color),
                     title: Text('Mark as ${status.label}'),
                     trailing: Text(
@@ -217,7 +327,26 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     ),
                     onTap: () async {
                       Navigator.pop(context);
-                      await ticketProvider.updateTicketStatus(ticket.id, status);
+                      final success = await ticketProvider.updateTicketStatus(ticket.id, status);
+                      if (success) {
+                        final notifProvider = context.read<NotificationProvider>();
+                        await notifProvider.createNotification(
+                          userId: ticket.createdBy,
+                          title: 'Status Tiket Diubah',
+                          message: 'Tiket "${ticket.title}" statusnya berubah menjadi ${status.label}.',
+                          type: NotificationType.ticketUpdated,
+                          ticketId: ticket.id,
+                        );
+                        if (ticket.assignedTo != null) {
+                          await notifProvider.createNotification(
+                            userId: ticket.assignedTo!,
+                            title: 'Status Tiket Diubah',
+                            message: 'Tiket "${ticket.title}" statusnya berubah menjadi ${status.label}.',
+                            type: NotificationType.ticketUpdated,
+                            ticketId: ticket.id,
+                          );
+                        }
+                      }
                     },
                   ),
                 );
@@ -230,27 +359,47 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   }
 
   Widget _buildDetailsCard(BuildContext context, Ticket ticket) {
-    return Card(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final dividerColor = isDark
+        ? const Color(0xFF2A2A2A)
+        : const Color(0xFF000000);
+    final dividerThickness = isDark ? 1.0 : 1.5;
+    return Container(
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkMint,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: isDark, colorIndex: 6),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             _buildDetailRow('Category', ticket.category, Icons.folder_outlined),
-            const Divider(height: 16),
+            Divider(color: dividerColor, thickness: dividerThickness, height: 24),
             _buildDetailRow('Priority', ticket.priority.label, Icons.flag_outlined,
                 valueColor: ticket.priority.color),
-            const Divider(height: 16),
+            Divider(color: dividerColor, thickness: dividerThickness, height: 24),
             _buildDetailRow(
               'Created',
               DateFormat('MMM dd, yyyy HH:mm').format(ticket.createdAt),
               Icons.calendar_today_outlined,
             ),
             if (ticket.assignedTo != null) ...[
-              const Divider(height: 16),
-              _buildDetailRow('Assigned To', ticket.assignedTo!, Icons.person_outline),
+              Divider(color: dividerColor, thickness: dividerThickness, height: 24),
+              Builder(builder: (context) {
+                final assignActivity = ticket.history.where((h) => h.type == TicketActivityType.assigned).lastOrNull;
+                final assignedName = assignActivity?.assignedToName;
+                return _buildDetailRow(
+                  'Assigned To',
+                  assignedName ?? ticket.assignedTo!,
+                  Icons.person_outline,
+                );
+              }),
             ],
             if (ticket.resolvedAt != null) ...[
-              const Divider(height: 16),
+              Divider(color: dividerColor, thickness: dividerThickness, height: 24),
               _buildDetailRow(
                 'Resolved',
                 DateFormat('MMM dd, yyyy HH:mm').format(ticket.resolvedAt!),
@@ -266,9 +415,10 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
 
   Widget _buildDetailRow(String label, String value, IconData icon,
       {Color? valueColor}) {
+    final colorScheme = Theme.of(context).colorScheme;
     return Row(
       children: [
-        Icon(icon, size: 20, color: Colors.grey),
+        Icon(icon, size: 20, color: colorScheme.onSurfaceVariant),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -278,7 +428,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey.shade600,
+                  fontWeight: FontWeight.w600,
+                  color: colorScheme.onSurfaceVariant,
                 ),
               ),
               Text(
@@ -286,7 +437,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
-                  color: valueColor,
+                  color: valueColor ?? colorScheme.onSurface,
                 ),
               ),
             ],
@@ -297,7 +448,15 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   }
 
   Widget _buildDescriptionCard(BuildContext context, Ticket ticket) {
-    return Card(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkLemon,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: isDark, colorIndex: 5),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -325,7 +484,15 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   }
 
   Widget _buildAttachmentsCard(BuildContext context, Ticket ticket) {
-    return Card(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkPeach,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: isDark, colorIndex: 7),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -357,23 +524,18 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
   }
 
   Widget _buildAttachmentThumbnail(BuildContext context, String attachment) {
-    final isImage = _isImageUrl(attachment);
-    final colorScheme = Theme.of(context).colorScheme;
+    final isNetworkImage = _isImageUrl(attachment);
+    final isLocalImage = _isLocalImagePath(attachment);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return GestureDetector(
       onTap: () => _showFullScreenImage(context, attachment),
       child: Container(
         width: 100,
         height: 100,
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: colorScheme.outlineVariant,
-          ),
-        ),
+        decoration: AppTheme.bentoBox(isDark: isDark, colorIndex: 0, shadow: false),
         clipBehavior: Clip.antiAlias,
-        child: isImage
+        child: isNetworkImage
             ? Image.network(
                 attachment,
                 fit: BoxFit.cover,
@@ -383,7 +545,13 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                   return const Center(child: CircularProgressIndicator(strokeWidth: 2));
                 },
               )
-            : _buildFilePlaceholder(context, attachment),
+            : isLocalImage
+                ? Image.file(
+                    File(attachment),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _buildFilePlaceholder(context, attachment),
+                  )
+                : _buildFilePlaceholder(context, attachment),
       ),
     );
   }
@@ -404,7 +572,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: 32, color: Colors.grey),
+        Icon(icon, size: 32, color: Theme.of(context).colorScheme.onSurfaceVariant),
         const SizedBox(height: 4),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -425,7 +593,19 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         (lower.contains('.jpg') || lower.contains('.jpeg') || lower.contains('.png') || lower.contains('.gif') || lower.contains('.webp') || lower.contains('picsum'));
   }
 
-  void _showFullScreenImage(BuildContext context, String url) {
+  bool _isLocalImagePath(String path) {
+    final lower = path.toLowerCase();
+    return path.startsWith('/') &&
+        (lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.png') || lower.endsWith('.gif') || lower.endsWith('.webp'));
+  }
+
+  void _showFullScreenImage(BuildContext context, String path) {
+    final isNetwork = _isImageUrl(path);
+    final isLocal = _isLocalImagePath(path);
+    final isImage = isNetwork || isLocal;
+
+    if (!isImage) return;
+
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -434,24 +614,152 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
           appBar: AppBar(
             backgroundColor: Colors.black,
             foregroundColor: Colors.white,
-            title: Text(url.split('/').last, style: const TextStyle(fontSize: 14)),
+            title: Text(path.split('/').last, style: const TextStyle(fontSize: 14)),
           ),
           body: Center(
             child: InteractiveViewer(
-              child: Image.network(
-                url,
-                fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white54, size: 64),
-                loadingBuilder: (_, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return const Center(child: CircularProgressIndicator(color: Colors.white));
-                },
-              ),
+              child: isNetwork
+                  ? Image.network(
+                      path,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white54, size: 64),
+                      loadingBuilder: (_, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return const Center(child: CircularProgressIndicator(color: Colors.white));
+                      },
+                    )
+                  : Image.file(
+                      File(path),
+                      fit: BoxFit.contain,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.broken_image, color: Colors.white54, size: 64),
+                    ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  Widget _buildTimelineCard(BuildContext context, Ticket ticket) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkSkyBlue,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: isDark, colorIndex: 2),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Riwayat Aktivitas',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ...ticket.history.asMap().entries.map((entry) {
+              final index = entry.key;
+              final activity = entry.value;
+              final isLast = index == ticket.history.length - 1;
+              return _buildTimelineItem(context, activity, isLast);
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTimelineItem(BuildContext context, TicketActivity activity, bool isLast) {
+    final iconData = _getActivityIcon(activity.type);
+    final iconColor = _getActivityColor(activity.type);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
+    final borderColor = isDark ? const Color(0xFF2A2A2A) : const Color(0xFF000000);
+
+    // In dark mode, tint the icon container with a dimmed version of the activity color
+    final iconContainerColor = isDark
+        ? Color.lerp(const Color(0xFF1C1B1B), iconColor, 0.3)
+        : iconColor;
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 40,
+            child: Column(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: iconContainerColor,
+                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                    border: Border.all(
+                      color: borderColor,
+                      width: isDark ? 1.0 : AppTheme.borderWidth,
+                    ),
+                  ),
+                  child: Icon(iconData, size: 16, color: isDark ? iconColor : Colors.white),
+                ),
+                if (!isLast)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      color: isDark ? const Color(0xFF555555) : const Color(0xFFD0D0D0),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    activity.description,
+                    style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${activity.performedByName}  -  ${DateFormat('MMM dd, HH:mm').format(activity.timestamp)}',
+                    style: TextStyle(fontSize: 12, color: colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  IconData _getActivityIcon(TicketActivityType type) {
+    switch (type) {
+      case TicketActivityType.created:       return Icons.add_circle_outline;
+      case TicketActivityType.assigned:      return Icons.person_add_alt_1;
+      case TicketActivityType.statusChanged: return Icons.swap_horiz;
+      case TicketActivityType.commented:     return Icons.chat_bubble_outline;
+      case TicketActivityType.closed:        return Icons.check_circle_outline;
+    }
+  }
+
+  Color _getActivityColor(TicketActivityType type) {
+    switch (type) {
+      case TicketActivityType.created:       return AppTheme.skyBlue;
+      case TicketActivityType.assigned:      return AppTheme.lavender;
+      case TicketActivityType.statusChanged: return AppTheme.peach;
+      case TicketActivityType.commented:     return AppTheme.mint;
+      case TicketActivityType.closed:        return AppTheme.successColor;
+    }
   }
 
   Widget _buildCommentsSection(BuildContext context, Ticket ticket) {
@@ -466,101 +774,121 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
         ),
         const SizedBox(height: 12),
         if (ticket.comments.isEmpty)
-          Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Center(
-              child: Text(
-                'No comments yet',
-                style: TextStyle(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ),
-          )
+          _buildNoCommentsState(context)
         else
-          ...ticket.comments.map((comment) => _buildCommentCard(context, comment)),
+          ...ticket.comments.asMap().entries.map((entry) =>
+              _buildCommentCard(context, entry.value, entry.key)),
       ],
     );
   }
 
-  Widget _buildCommentCard(BuildContext context, dynamic comment) {
-    final isMe = comment.userId == context.read<AuthProvider>().user?.id;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: isMe
-                      ? Theme.of(context).colorScheme.primaryContainer
-                      : Colors.grey.shade200,
-                  child: Icon(
-                    Icons.person,
-                    size: 16,
-                    color: isMe
-                        ? Theme.of(context).colorScheme.primary
-                        : Colors.grey,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        comment.userName,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
-                        ),
-                      ),
-                      Text(
-                        DateFormat('MMM dd, HH:mm').format(comment.createdAt),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (isMe)
-                  Icon(Icons.check_circle, size: 16, color: Colors.grey.shade400),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Text(
-              comment.content,
-              style: const TextStyle(fontSize: 14, height: 1.4),
-            ),
-          ],
+  Widget _buildNoCommentsState(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: isDark
+          ? BoxDecoration(
+              color: AppTheme.darkSurface,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              border: Border.all(color: const Color(0xFF2A2A2A), width: 1.5),
+            )
+          : AppTheme.bentoBox(isDark: isDark, colorIndex: 8),
+      child: Center(
+        child: Text(
+          'No comments yet',
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ),
     );
   }
 
+  Widget _buildCommentCard(BuildContext context, dynamic comment, int index) {
+    final isMe = comment.userId == context.read<AuthProvider>().user?.id;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDark ? AppTheme.darkSurface : AppTheme.bentoColor(index, false),
+        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+        border: Border.all(
+          color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFF000000),
+          width: isDark ? 1.5 : AppTheme.borderWidth,
+        ),
+        boxShadow: isDark ? null : AppTheme.stickerShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 16,
+                backgroundColor: isMe
+                    ? colorScheme.primaryContainer
+                    : AppTheme.bentoColor((index + 3) % 10, isDark),
+                child: Icon(
+                  Icons.person,
+                  size: 16,
+                  color: isMe
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      comment.userName,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                      ),
+                    ),
+                    Text(
+                      DateFormat('MMM dd, HH:mm').format(comment.createdAt),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (isMe)
+                Icon(Icons.check_circle, size: 16, color: colorScheme.onSurfaceVariant),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            comment.content,
+            style: const TextStyle(fontSize: 14, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCommentInput() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.05),
-            blurRadius: 10,
-            offset: const Offset(0, -5),
+        color: isDark ? AppTheme.darkSurface : AppTheme.bentoColor(2, false),
+        border: Border(
+          top: BorderSide(
+            color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFF000000),
+            width: AppTheme.borderWidth,
           ),
-        ],
+        ),
       ),
       child: SafeArea(
         child: Row(
@@ -571,10 +899,20 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                 decoration: InputDecoration(
                   hintText: 'Add a comment...',
                   filled: true,
-                  fillColor: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  fillColor: isDark ? AppTheme.darkSurface : AppTheme.surface,
                   border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
+                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                    borderSide: BorderSide(
+                      color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFF000000),
+                      width: 1.5,
+                    ),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                    borderSide: BorderSide(
+                      color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFF000000),
+                      width: 1.5,
+                    ),
                   ),
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -587,10 +925,22 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
               ),
             ),
             const SizedBox(width: 8),
-            CircleAvatar(
-              backgroundColor: Theme.of(context).colorScheme.primary,
+            Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppTheme.dkMintGreen : const Color(0xFFBDFF00),
+                borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                border: Border.all(
+                  color: isDark ? const Color(0xFF2A2A2A) : const Color(0xFF000000),
+                  width: AppTheme.borderWidth,
+                ),
+                boxShadow: isDark ? null : AppTheme.stickerShadow,
+              ),
               child: IconButton(
-                icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                icon: const Icon(
+                  Icons.send,
+                  size: 20,
+                  color: Colors.black,
+                ),
                 onPressed: _addComment,
               ),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/theme/app_theme.dart';
 import 'presentation/providers/auth_provider.dart';
 import 'presentation/providers/ticket_provider.dart';
@@ -17,8 +18,17 @@ import 'presentation/screens/profile/change_password_screen.dart';
 import 'presentation/screens/profile/edit_profile_screen.dart';
 import 'presentation/screens/profile/about_screen.dart';
 
-void main() {
+const String _supabaseUrl = 'https://pcbssnedamssqkixbamr.supabase.co';
+const String _supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBjYnNzbmVkYW1zc3FraXhiYW1yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0MjE4ODMsImV4cCI6MjA5NDk5Nzg4M30.RQVz-DqBH3WDXUfQDTze5ZlmvZf3Yg8w0xDyZ5wbf4Q';
+
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  await Supabase.initialize(
+    url: _supabaseUrl,
+    anonKey: _supabaseAnonKey,
+  );
+
   runApp(const MyApp());
 }
 

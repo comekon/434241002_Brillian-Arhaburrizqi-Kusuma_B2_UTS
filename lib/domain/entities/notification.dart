@@ -8,6 +8,7 @@ enum NotificationType {
 
 class TicketNotification {
   final String id;
+  final String userId;
   final String title;
   final String message;
   final NotificationType type;
@@ -17,6 +18,7 @@ class TicketNotification {
 
   TicketNotification({
     required this.id,
+    required this.userId,
     required this.title,
     required this.message,
     required this.type,
@@ -27,6 +29,7 @@ class TicketNotification {
 
   TicketNotification copyWith({
     String? id,
+    String? userId,
     String? title,
     String? message,
     NotificationType? type,
@@ -36,6 +39,7 @@ class TicketNotification {
   }) {
     return TicketNotification(
       id: id ?? this.id,
+      userId: userId ?? this.userId,
       title: title ?? this.title,
       message: message ?? this.message,
       type: type ?? this.type,

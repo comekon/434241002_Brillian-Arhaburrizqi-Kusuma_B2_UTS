@@ -1,10 +1,12 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../domain/entities/ticket.dart';
+import '../../domain/entities/user.dart';
 import '../../domain/repositories/ticket_repository.dart';
-import '../../data/repositories/mock_ticket_repository.dart';
+import '../../data/repositories/supabase_ticket_repository.dart';
 
 class TicketProvider extends ChangeNotifier {
-  final TicketRepository _ticketRepository = MockTicketRepository();
+  final TicketRepository _ticketRepository = SupabaseTicketRepository();
 
   List<Ticket> _tickets = [];
   Ticket? _selectedTicket;
@@ -13,6 +15,8 @@ class TicketProvider extends ChangeNotifier {
   String? _error;
   TicketStatus? _filterStatus;
   String _searchQuery = '';
+  UserRole? _currentRole;
+  String? _currentUserId;
 
   List<Ticket> get tickets {
     var filtered = _filterStatus != null
@@ -35,12 +39,14 @@ class TicketProvider extends ChangeNotifier {
   String? get error => _error;
   TicketStatus? get filterStatus => _filterStatus;
 
-  Future<void> loadTickets({String? userId}) async {
+  Future<void> loadTickets({UserRole? role, String? userId}) async {
     _isLoading = true;
+    _currentRole = role;
+    _currentUserId = userId;
     notifyListeners();
 
     try {
-      _tickets = await _ticketRepository.getTickets(userId: userId);
+      _tickets = await _ticketRepository.getTickets(role: role, userId: userId);
       _error = null;
     } catch (e) {
       _error = e.toString();
@@ -65,13 +71,16 @@ class TicketProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> createTicket(Ticket ticket) async {
+  Future<bool> createTicket(Ticket ticket, {List<File>? attachmentFiles}) async {
     _isLoading = true;
     notifyListeners();
 
     try {
-      final newTicket = await _ticketRepository.createTicket(ticket);
-      _tickets.insert(0, newTicket);
+      final createdTicket = await _ticketRepository.createTicket(ticket);
+      if (attachmentFiles != null && attachmentFiles.isNotEmpty) {
+        await _ticketRepository.uploadAttachments(createdTicket.id, attachmentFiles);
+      }
+      _tickets = await _ticketRepository.getTickets(role: _currentRole, userId: _currentUserId);
       _error = null;
       return true;
     } catch (e) {
@@ -153,9 +162,9 @@ class TicketProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> loadStatistics() async {
+  Future<void> loadStatistics({UserRole? role, String? userId}) async {
     try {
-      _statistics = await _ticketRepository.getTicketStatistics();
+      _statistics = await _ticketRepository.getTicketStatistics(role: role, userId: userId);
       notifyListeners();
     } catch (e) {
       _error = e.toString();

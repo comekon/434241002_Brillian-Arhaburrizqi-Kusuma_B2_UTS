@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class ResetPasswordScreen extends StatefulWidget {
   const ResetPasswordScreen({super.key});
@@ -36,7 +37,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(authProvider.error ?? 'Failed to send reset email'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          backgroundColor: AppTheme.errorColor,
         ),
       );
     }
@@ -44,10 +45,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
+      backgroundColor: isDark ? AppTheme.darkBackground : AppTheme.background,
       appBar: AppBar(
         title: const Text('Reset Password'),
         centerTitle: true,
@@ -55,39 +57,57 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: _emailSent ? _buildSuccessView() : _buildFormView(authProvider, colorScheme),
+          child: _emailSent ? _buildSuccessView() : _buildFormView(authProvider, isDark),
         ),
       ),
     );
   }
 
-  Widget _buildFormView(AuthProvider authProvider, ColorScheme colorScheme) {
+  Widget _buildFormView(AuthProvider authProvider, bool isDark) {
     return Form(
       key: _formKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 32),
-          Icon(
-            Icons.lock_reset_outlined,
-            size: 80,
-            color: colorScheme.primary,
-          ),
-          const SizedBox(height: 24),
-          Text(
-            'Forgot Password?',
-            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.bold,
+          // Form header — dark mode: dark surface with subtle coral tint
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: isDark
+                ? BoxDecoration(
+                    color: AppTheme.darkCoral,
+                    borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                    border: Border.all(
+                      color: const Color(0xFF2A2A2A),
+                      width: 1.5,
+                    ),
+                  )
+                : AppTheme.bentoBox(isDark: isDark, colorIndex: 3),
+            child: Column(
+              children: [
+                const Icon(
+                  Icons.lock_reset_outlined,
+                  size: 64,
+                  color: AppTheme.warningColor,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Forgot Password?',
+                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Enter your email address and we\'ll send you instructions to reset your password.',
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'Enter your email address and we\'ll send you instructions to reset your password.',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-              color: colorScheme.onSurfaceVariant,
-            ),
-            textAlign: TextAlign.center,
           ),
           const SizedBox(height: 32),
           TextFormField(
@@ -109,20 +129,33 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
             },
           ),
           const SizedBox(height: 24),
+          // Send button — dark mode: dkMintGreen bg, black text
           ElevatedButton(
             onPressed: authProvider.isLoading ? null : _resetPassword,
             style: ElevatedButton.styleFrom(
+              backgroundColor: isDark ? AppTheme.dkMintGreen : AppTheme.warningColor,
+              foregroundColor: isDark ? AppTheme.black : Colors.white,
               padding: const EdgeInsets.symmetric(vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                side: isDark
+                    ? AppTheme.borderDark
+                    : BorderSide(color: AppTheme.warningColor, width: AppTheme.borderWidth),
+              ),
+              elevation: 0,
             ),
             child: authProvider.isLoading
-                ? const SizedBox(
+                ? SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: isDark ? AppTheme.black : Colors.white,
+                    ),
                   )
                 : const Text(
                     'Send Reset Link',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
           ),
           const SizedBox(height: 16),
@@ -138,46 +171,66 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   }
 
   Widget _buildSuccessView() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 48),
-        Icon(
-          Icons.mark_email_read_outlined,
-          size: 100,
-          color: Colors.green.shade600,
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'Email Sent!',
-          style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-            fontWeight: FontWeight.bold,
+        // Success view — dark mode: dark surface with subtle mint tint
+        Container(
+          padding: const EdgeInsets.all(32),
+          decoration: isDark
+              ? BoxDecoration(
+                  color: AppTheme.darkMint,
+                  borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                  border: Border.all(
+                    color: const Color(0xFF2A2A2A),
+                    width: 1.5,
+                  ),
+                )
+              : AppTheme.bentoBox(isDark: isDark, colorIndex: 2),
+          child: Column(
+            children: [
+              Icon(
+                Icons.mark_email_read_outlined,
+                size: 80,
+                color: isDark ? AppTheme.dkMintGreen : AppTheme.successColor,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Email Sent!',
+                style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'We\'ve sent password reset instructions to:',
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _emailController.text,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Please check your email and follow the instructions to reset your password.',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
           ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 16),
-        Text(
-          'We\'ve sent password reset instructions to:',
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: Colors.grey.shade600,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _emailController.text,
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.bold,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'Please check your email and follow the instructions to reset your password.',
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: Colors.grey.shade600,
-          ),
-          textAlign: TextAlign.center,
         ),
         const SizedBox(height: 32),
         ElevatedButton(
@@ -186,6 +239,11 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           },
           style: ElevatedButton.styleFrom(
             padding: const EdgeInsets.symmetric(vertical: 16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+              side: isDark ? AppTheme.borderDark : AppTheme.border,
+            ),
+            elevation: 0,
           ),
           child: const Text(
             'Back to Login',

@@ -1,16 +1,24 @@
+import 'dart:io';
+import '../../core/theme/app_theme.dart';
 import '../../domain/entities/ticket.dart';
+import '../../domain/entities/user.dart';
 import '../../domain/repositories/ticket_repository.dart';
 import '../mock/mock_data.dart';
 
 class MockTicketRepository implements TicketRepository {
+  String _currentUserId() => MockData.currentUser?.id ?? 'system';
+  String _currentUserName() => MockData.currentUser?.fullName ?? 'System';
+
   @override
-  Future<List<Ticket>> getTickets({String? userId, TicketStatus? status}) async {
+  Future<List<Ticket>> getTickets({UserRole? role, String? userId, TicketStatus? status}) async {
     await Future.delayed(const Duration(milliseconds: 800));
 
     var result = MockData.tickets;
 
-    if (userId != null) {
-      result = result.where((t) => t.createdBy == userId || t.assignedTo == userId).toList();
+    if (role == UserRole.user && userId != null) {
+      result = result.where((t) => t.createdBy == userId).toList();
+    } else if (role == UserRole.helpdesk && userId != null) {
+      result = result.where((t) => t.assignedTo == userId).toList();
     }
 
     if (status != null) {
@@ -34,20 +42,38 @@ class MockTicketRepository implements TicketRepository {
   Future<Ticket> createTicket(Ticket ticket) async {
     await Future.delayed(const Duration(seconds: 1));
 
+    final now = DateTime.now();
+    final ticketId = 'TICKET_${now.millisecondsSinceEpoch}';
+    final activity = TicketActivity(
+      id: 'act_${now.millisecondsSinceEpoch}',
+      ticketId: ticketId,
+      type: TicketActivityType.created,
+      performedBy: _currentUserId(),
+      performedByName: _currentUserName(),
+      timestamp: now,
+      description: 'Tiket dibuat',
+    );
+
     final newTicket = Ticket(
-      id: 'TICKET_${DateTime.now().millisecondsSinceEpoch}',
+      id: ticketId,
       title: ticket.title,
       description: ticket.description,
       category: ticket.category,
       status: TicketStatus.open,
       priority: ticket.priority,
       createdBy: ticket.createdBy,
-      createdAt: DateTime.now(),
+      createdAt: now,
       attachments: ticket.attachments,
+      history: [activity],
     );
 
     MockData.tickets.insert(0, newTicket);
     return newTicket;
+  }
+
+  @override
+  Future<void> uploadAttachments(String ticketId, List<File> files) async {
+    await Future.delayed(const Duration(milliseconds: 500));
   }
 
   @override
@@ -72,10 +98,24 @@ class MockTicketRepository implements TicketRepository {
     await Future.delayed(const Duration(milliseconds: 500));
 
     final ticket = await getTicketById(ticketId);
+    final now = DateTime.now();
+    final activity = TicketActivity(
+      id: 'act_${now.millisecondsSinceEpoch}',
+      ticketId: ticketId,
+      type: status == TicketStatus.closed ? TicketActivityType.closed : TicketActivityType.statusChanged,
+      performedBy: _currentUserId(),
+      performedByName: _currentUserName(),
+      timestamp: now,
+      description: 'Status berubah dari ${ticket.status.label} ke ${status.label}',
+      fromStatus: ticket.status,
+      toStatus: status,
+    );
+
     final updated = ticket.copyWith(
       status: status,
-      updatedAt: DateTime.now(),
-      resolvedAt: status == TicketStatus.resolved ? DateTime.now() : ticket.resolvedAt,
+      updatedAt: now,
+      resolvedAt: status == TicketStatus.resolved ? now : ticket.resolvedAt,
+      history: [...ticket.history, activity],
     );
 
     return await updateTicket(updated);
@@ -86,10 +126,24 @@ class MockTicketRepository implements TicketRepository {
     await Future.delayed(const Duration(milliseconds: 500));
 
     final ticket = await getTicketById(ticketId);
+    final now = DateTime.now();
+    final helpdeskUser = MockData.users.firstWhere((u) => u.id == helpdeskId);
+    final activity = TicketActivity(
+      id: 'act_${now.millisecondsSinceEpoch}',
+      ticketId: ticketId,
+      type: TicketActivityType.assigned,
+      performedBy: _currentUserId(),
+      performedByName: _currentUserName(),
+      timestamp: now,
+      description: 'Ditugaskan kepada ${helpdeskUser.fullName}',
+      assignedToName: helpdeskUser.fullName,
+    );
+
     final updated = ticket.copyWith(
       assignedTo: helpdeskId,
       status: TicketStatus.inProgress,
-      updatedAt: DateTime.now(),
+      updatedAt: now,
+      history: [...ticket.history, activity],
     );
 
     return await updateTicket(updated);
@@ -100,32 +154,52 @@ class MockTicketRepository implements TicketRepository {
     await Future.delayed(const Duration(milliseconds: 300));
 
     final ticket = await getTicketById(ticketId);
+    final now = DateTime.now();
     final comment = Comment(
-      id: 'comment_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'comment_${now.millisecondsSinceEpoch}',
       ticketId: ticketId,
       userId: userId,
       userName: userName,
       content: content,
-      createdAt: DateTime.now(),
+      createdAt: now,
+    );
+
+    final activity = TicketActivity(
+      id: 'act_${now.millisecondsSinceEpoch}',
+      ticketId: ticketId,
+      type: TicketActivityType.commented,
+      performedBy: userId,
+      performedByName: userName,
+      timestamp: now,
+      description: 'Menambahkan komentar',
     );
 
     final updated = ticket.copyWith(
       comments: [...ticket.comments, comment],
-      updatedAt: DateTime.now(),
+      updatedAt: now,
+      history: [...ticket.history, activity],
     );
 
     return await updateTicket(updated);
   }
 
   @override
-  Future<Map<String, int>> getTicketStatistics() async {
+  Future<Map<String, int>> getTicketStatistics({UserRole? role, String? userId}) async {
     await Future.delayed(const Duration(milliseconds: 300));
+
+    var tickets = MockData.tickets;
+
+    if (role == UserRole.user && userId != null) {
+      tickets = tickets.where((t) => t.createdBy == userId).toList();
+    } else if (role == UserRole.helpdesk && userId != null) {
+      tickets = tickets.where((t) => t.assignedTo == userId).toList();
+    }
 
     final stats = <String, int>{};
     for (final status in TicketStatus.values) {
-      stats[status.name] = MockData.tickets.where((t) => t.status == status).length;
+      stats[status.name] = tickets.where((t) => t.status == status).length;
     }
-    stats['total'] = MockData.tickets.length;
+    stats['total'] = tickets.length;
     return stats;
   }
 }

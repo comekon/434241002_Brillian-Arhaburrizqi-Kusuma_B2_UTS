@@ -1,5 +1,32 @@
 enum TicketStatus { open, inProgress, resolved, closed }
 enum TicketPriority { low, medium, high, urgent }
+enum TicketActivityType { created, assigned, statusChanged, commented, closed }
+
+class TicketActivity {
+  final String id;
+  final String ticketId;
+  final TicketActivityType type;
+  final String performedBy;
+  final String performedByName;
+  final DateTime timestamp;
+  final String description;
+  final TicketStatus? fromStatus;
+  final TicketStatus? toStatus;
+  final String? assignedToName;
+
+  TicketActivity({
+    required this.id,
+    required this.ticketId,
+    required this.type,
+    required this.performedBy,
+    required this.performedByName,
+    required this.timestamp,
+    required this.description,
+    this.fromStatus,
+    this.toStatus,
+    this.assignedToName,
+  });
+}
 
 class Ticket {
   final String id;
@@ -15,6 +42,7 @@ class Ticket {
   final DateTime? resolvedAt;
   final List<String> attachments;
   final List<Comment> comments;
+  final List<TicketActivity> history;
 
   Ticket({
     required this.id,
@@ -30,6 +58,7 @@ class Ticket {
     this.resolvedAt,
     this.attachments = const [],
     this.comments = const [],
+    this.history = const [],
   });
 
   Ticket copyWith({
@@ -46,6 +75,7 @@ class Ticket {
     DateTime? resolvedAt,
     List<String>? attachments,
     List<Comment>? comments,
+    List<TicketActivity>? history,
   }) {
     return Ticket(
       id: id ?? this.id,
@@ -61,6 +91,7 @@ class Ticket {
       resolvedAt: resolvedAt ?? this.resolvedAt,
       attachments: attachments ?? this.attachments,
       comments: comments ?? this.comments,
+      history: history ?? this.history,
     );
   }
 }

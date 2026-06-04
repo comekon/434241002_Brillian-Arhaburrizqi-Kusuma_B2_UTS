@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -93,24 +94,36 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
       body: Stack(
         children: [
+          // Background gradient — dark mode: dark lime to dark charcoal
           Container(
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  colorScheme.primary,
-                  Color.lerp(colorScheme.primary, Colors.black, 0.3)!,
-                ],
-              ),
+              gradient: isDark
+                  ? const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFF2A2F10),  // dark lime
+                        Color(0xFF1C1C1C),  // dark charcoal
+                        Color(0xFF131313),  // deep charcoal
+                      ],
+                    )
+                  : const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color(0xFFBDFF00),
+                        Color(0xFFA8E600),
+                        Color(0xFF8ACC00),
+                      ],
+                    ),
             ),
           ),
-          ...List.generate(6, (index) => _FloatingParticle(
+          ...List.generate(8, (index) => _FloatingParticle(
             controller: _particleController,
             index: index,
           )),
@@ -133,43 +146,55 @@ class _SplashScreenState extends State<SplashScreen>
                               child: Container(
                                 width: 130,
                                 height: 130,
+                                // Logo container — dark mode: white bg, black border, subtle shadow
                                 decoration: BoxDecoration(
                                   color: Colors.white,
                                   borderRadius: BorderRadius.circular(32),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.white.withValues(alpha: 0.3),
-                                      blurRadius: 40,
-                                      spreadRadius: 5,
-                                    ),
-                                    BoxShadow(
-                                      color: Colors.black.withValues(alpha: 0.2),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 10),
-                                    ),
-                                  ],
+                                  border: Border.all(
+                                    color: AppTheme.black,
+                                    width: 2,
+                                  ),
+                                  boxShadow: isDark
+                                      ? [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(alpha: 0.4),
+                                            blurRadius: 8,
+                                            offset: const Offset(2, 4),
+                                          ),
+                                        ]
+                                      : const [
+                                          BoxShadow(
+                                            color: AppTheme.black,
+                                            blurRadius: 0,
+                                            offset: Offset(4, 4),
+                                          ),
+                                        ],
                                 ),
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Icons.confirmation_num_outlined,
                                       size: 70,
-                                      color: colorScheme.primary,
+                                      color: AppTheme.black,
                                     ),
                                     Positioned(
-                                      right: 22,
-                                      bottom: 25,
+                                      right: 18,
+                                      bottom: 22,
                                       child: Container(
                                         padding: const EdgeInsets.all(4),
                                         decoration: BoxDecoration(
-                                          color: Colors.orange,
+                                          color: isDark ? AppTheme.dkMintGreen : AppTheme.lime,
                                           borderRadius: BorderRadius.circular(10),
+                                          border: Border.all(
+                                            color: AppTheme.black,
+                                            width: 2,
+                                          ),
                                         ),
                                         child: const Icon(
                                           Icons.notifications_active,
                                           size: 16,
-                                          color: Colors.white,
+                                          color: AppTheme.black,
                                         ),
                                       ),
                                     ),
@@ -197,12 +222,12 @@ class _SplashScreenState extends State<SplashScreen>
                   },
                   child: Column(
                     children: [
-                      const Text(
+                      Text(
                         'E-Ticketing',
                         style: TextStyle(
                           fontSize: 36,
                           fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                          color: isDark ? Colors.white : AppTheme.black,
                           letterSpacing: 3,
                         ),
                       ),
@@ -211,16 +236,16 @@ class _SplashScreenState extends State<SplashScreen>
                         width: 60,
                         height: 3,
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: isDark ? AppTheme.dkMintGreen : const Color(0xFFE8C800),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
                       const SizedBox(height: 12),
-                      const Text(
+                      Text(
                         'Helpdesk System',
                         style: TextStyle(
                           fontSize: 16,
-                          color: Colors.white70,
+                          color: isDark ? const Color(0xFF9E9E9E) : const Color(0xFF555555),
                           letterSpacing: 4,
                         ),
                       ),
@@ -237,7 +262,9 @@ class _SplashScreenState extends State<SplashScreen>
                       height: 28,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        valueColor: const AlwaysStoppedAnimation<Color>(Colors.white70),
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          isDark ? AppTheme.dkMintGreen : AppTheme.black,
+                        ),
                       ),
                     ),
                   ),
@@ -259,16 +286,42 @@ class _FloatingParticle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final offsets = [
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final colors = isDark
+        ? const [
+            Color(0xFF3D4A18),  // muted dark lime
+            Color(0xFF4A2E28),  // muted dark coral
+            Color(0xFF283640),  // muted dark sky
+            Color(0xFF2A4038),  // muted dark mint
+            Color(0xFF342E42),  // muted dark lavender
+            Color(0xFF4A3828),  // muted dark peach
+            Color(0xFF4A2838),  // muted dark rose
+            Color(0xFF2E3A2C),  // muted dark sage
+          ]
+        : const [
+            Color(0xFFBDFF00), // lime
+            Color(0xFFFFC4B0), // coral
+            Color(0xFFC5DDFF), // sky
+            Color(0xFFB8F0D8), // mint
+            Color(0xFFDCC8FF), // lavender
+            Color(0xFFFFE4CC), // peach
+            Color(0xFFFFD6E0), // rose
+            Color(0xFFD4E8D0), // sage
+          ];
+
+    final offsets = const [
       [Offset(-0.8, -0.6), Offset(0.9, 0.7)],
       [Offset(0.7, -0.8), Offset(-0.6, 0.9)],
       [Offset(-0.5, 0.7), Offset(0.8, -0.6)],
       [Offset(0.9, 0.5), Offset(-0.7, -0.8)],
       [Offset(-0.3, -0.9), Offset(0.5, 0.6)],
       [Offset(0.6, 0.9), Offset(-0.9, -0.4)],
+      [Offset(-0.7, 0.3), Offset(0.4, -0.8)],
+      [Offset(0.3, 0.8), Offset(-0.6, -0.5)],
     ];
 
-    final sizes = [8.0, 6.0, 10.0, 5.0, 7.0, 9.0];
+    final sizes = [8.0, 6.0, 10.0, 5.0, 7.0, 9.0, 6.0, 8.0];
     final start = index * 0.12;
 
     final tween = Tween<Alignment>(
@@ -286,12 +339,12 @@ class _FloatingParticle extends StatelessWidget {
         return Align(
           alignment: pos,
           child: Opacity(
-            opacity: opacity * 0.15,
+            opacity: opacity * (isDark ? 0.12 : 0.2),
             child: Container(
               width: sizes[index],
               height: sizes[index],
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colors[index],
                 shape: BoxShape.circle,
               ),
             ),

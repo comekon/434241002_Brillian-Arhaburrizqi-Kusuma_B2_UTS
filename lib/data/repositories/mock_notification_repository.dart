@@ -6,7 +6,10 @@ class MockNotificationRepository implements NotificationRepository {
   @override
   Future<List<TicketNotification>> getNotifications(String userId) async {
     await Future.delayed(const Duration(milliseconds: 500));
-    return MockData.notifications..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return MockData.notifications
+        .where((n) => n.userId == userId)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
   }
 
   @override
@@ -24,13 +27,22 @@ class MockNotificationRepository implements NotificationRepository {
     await Future.delayed(const Duration(milliseconds: 300));
 
     for (var i = 0; i < MockData.notifications.length; i++) {
-      MockData.notifications[i] = MockData.notifications[i].copyWith(isRead: true);
+      if (MockData.notifications[i].userId == userId) {
+        MockData.notifications[i] = MockData.notifications[i].copyWith(isRead: true);
+      }
     }
   }
 
   @override
   Future<int> getUnreadCount(String userId) async {
     await Future.delayed(const Duration(milliseconds: 200));
-    return MockData.notifications.where((n) => !n.isRead).length;
+    return MockData.notifications.where((n) => n.userId == userId && !n.isRead).length;
+  }
+
+  @override
+  Future<TicketNotification> createNotification(TicketNotification notification) async {
+    await Future.delayed(const Duration(milliseconds: 200));
+    MockData.notifications.insert(0, notification);
+    return notification;
   }
 }

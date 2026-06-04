@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -41,7 +42,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Password changed successfully')),
+        const SnackBar(
+          content: Text('Password changed successfully'),
+          backgroundColor: AppTheme.successColor,
+        ),
       );
       Navigator.pop(context);
     } else {
@@ -53,6 +57,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       appBar: AppBar(title: const Text('Change Password')),
       body: SingleChildScrollView(
@@ -62,7 +67,25 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           child: Column(
             children: [
               const SizedBox(height: 16),
-              Icon(Icons.lock_outline, size: 64, color: Theme.of(context).colorScheme.primary.withOpacity(0.5)),
+              // Icon container — dark mode: dark surface with subtle lavender tint
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: isDark
+                    ? BoxDecoration(
+                        color: AppTheme.darkLavender,
+                        borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                        border: Border.all(
+                          color: const Color(0xFF2A2A2A),
+                          width: 1.5,
+                        ),
+                      )
+                    : AppTheme.bentoBox(isDark: isDark, colorIndex: 6),
+                child: Icon(
+                  Icons.lock_outline,
+                  size: 64,
+                  color: isDark ? AppTheme.dkLavender : const Color(0xFF8B7EC8),
+                ),
+              ),
               const SizedBox(height: 32),
               TextFormField(
                 controller: _currentPasswordController,
@@ -70,7 +93,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 decoration: InputDecoration(
                   labelText: 'Current Password',
                   prefixIcon: const Icon(Icons.lock_outline),
-                  border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: Icon(_obscureCurrent ? Icons.visibility_off : Icons.visibility),
                     onPressed: () => setState(() => _obscureCurrent = !_obscureCurrent),
@@ -85,7 +107,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 decoration: InputDecoration(
                   labelText: 'New Password',
                   prefixIcon: const Icon(Icons.lock),
-                  border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: Icon(_obscureNew ? Icons.visibility_off : Icons.visibility),
                     onPressed: () => setState(() => _obscureNew = !_obscureNew),
@@ -104,7 +125,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 decoration: InputDecoration(
                   labelText: 'Confirm New Password',
                   prefixIcon: const Icon(Icons.lock),
-                  border: const OutlineInputBorder(),
                   suffixIcon: IconButton(
                     icon: Icon(_obscureConfirm ? Icons.visibility_off : Icons.visibility),
                     onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
@@ -120,10 +140,22 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 50,
-                child: FilledButton(
+                child: ElevatedButton(
                   onPressed: _isSaving ? null : _save,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark ? AppTheme.dkMintGreen : AppTheme.lime,
+                    foregroundColor: AppTheme.black,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      side: isDark ? AppTheme.borderDark : AppTheme.border,
+                    ),
+                  ),
                   child: _isSaving
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.black),
+                        )
                       : const Text('Change Password'),
                 ),
               ),

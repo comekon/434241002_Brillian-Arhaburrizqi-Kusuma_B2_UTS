@@ -59,4 +59,24 @@ class MockAuthRepository implements AuthRepository {
       orElse: () => throw Exception('Email not found'),
     );
   }
+
+  @override
+  Future<void> updatePassword(String userId, String currentPassword, String newPassword) async {
+    await Future.delayed(const Duration(milliseconds: 500));
+    if (currentPassword != 'password') {
+      throw Exception('Current password is incorrect');
+    }
+  }
+
+  @override
+  Future<List<User>> getHelpdeskUsers() async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    return MockData.users.where((u) => u.role == UserRole.helpdesk).toList();
+  }
+
+  @override
+  Future<List<User>> getAdminUsers() async {
+    await Future.delayed(const Duration(milliseconds: 300));
+    return MockData.users.where((u) => u.role == UserRole.admin).toList();
+  }
 }

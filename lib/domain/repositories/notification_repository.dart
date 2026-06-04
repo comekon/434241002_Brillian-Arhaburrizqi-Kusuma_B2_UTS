@@ -5,4 +5,5 @@ abstract class NotificationRepository {
   Future<void> markAsRead(String notificationId);
   Future<void> markAllAsRead(String userId);
   Future<int> getUnreadCount(String userId);
+  Future<TicketNotification> createNotification(TicketNotification notification);
 }

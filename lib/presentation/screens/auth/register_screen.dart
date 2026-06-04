@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -46,7 +47,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Registration successful! Welcome!'),
-          backgroundColor: Colors.green,
+          backgroundColor: AppTheme.successColor,
         ),
       );
       Navigator.of(context).pushReplacementNamed('/home');
@@ -54,7 +55,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(authProvider.error ?? 'Registration failed'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          backgroundColor: AppTheme.errorColor,
         ),
       );
     }
@@ -62,10 +63,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
+      backgroundColor: isDark ? AppTheme.darkBackground : AppTheme.background,
       appBar: AppBar(
         title: const Text('Create Account'),
         centerTitle: true,
@@ -78,20 +80,44 @@ class _RegisterScreenState extends State<RegisterScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(
-                  'Sign Up',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                // Header container — dark mode: dark surface with subtle mint tint
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: isDark
+                      ? BoxDecoration(
+                          color: AppTheme.darkMint,
+                          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                          border: Border.all(
+                            color: const Color(0xFF2A2A2A),
+                            width: 1.5,
+                          ),
+                        )
+                      : AppTheme.bentoBox(isDark: isDark, colorIndex: 2),
+                  child: Column(
+                    children: [
+                      const Icon(
+                        Icons.person_add_rounded,
+                        size: 48,
+                        color: AppTheme.successColor,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Sign Up',
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Create your account to get started',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Create your account to get started',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
                 TextFormField(
@@ -204,20 +230,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   },
                 ),
                 const SizedBox(height: 24),
+                // Create account button — dark mode: dkMintGreen bg, black text
                 ElevatedButton(
                   onPressed: authProvider.isLoading ? null : _register,
                   style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark ? AppTheme.dkMintGreen : AppTheme.lime,
+                    foregroundColor: AppTheme.black,
                     padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      side: isDark ? AppTheme.borderDark : AppTheme.border,
+                    ),
+                    elevation: 0,
                   ),
                   child: authProvider.isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.black),
                         )
                       : const Text(
                           'Create Account',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                         ),
                 ),
                 const SizedBox(height: 24),
@@ -226,7 +260,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   children: [
                     Text(
                       'Already have an account? ',
-                      style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+                      ),
                     ),
                     TextButton(
                       onPressed: () {

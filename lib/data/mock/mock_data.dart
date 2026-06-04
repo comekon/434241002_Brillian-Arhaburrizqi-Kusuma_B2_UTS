@@ -57,7 +57,7 @@ class MockData {
           id: 'comment_001',
           ticketId: 'TICKET_001',
           userId: 'user_001',
-          userName: 'John Doe',
+          userName: 'Subri',
           content: 'Mohon segera ditangani, ada kelas jam 10.',
           createdAt: DateTime.now().subtract(const Duration(hours: 4)),
         ),
@@ -74,6 +74,40 @@ class MockData {
         'https://picsum.photos/seed/wifi1/400/300',
         'https://picsum.photos/seed/wifi2/400/300',
       ],
+      history: [
+        TicketActivity(
+          id: 'act_001', ticketId: 'TICKET_001', type: TicketActivityType.created,
+          performedBy: 'user_001', performedByName: 'Subri',
+          timestamp: DateTime.now().subtract(const Duration(hours: 5)),
+          description: 'Tiket dibuat',
+        ),
+        TicketActivity(
+          id: 'act_002', ticketId: 'TICKET_001', type: TicketActivityType.assigned,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(hours: 4, minutes: 30)),
+          description: 'Ditugaskan kepada Helpdesk Staff 1',
+          assignedToName: 'Helpdesk Staff 1',
+        ),
+        TicketActivity(
+          id: 'act_003', ticketId: 'TICKET_001', type: TicketActivityType.statusChanged,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(hours: 4, minutes: 30)),
+          description: 'Status berubah dari Open ke In Progress',
+          fromStatus: TicketStatus.open, toStatus: TicketStatus.inProgress,
+        ),
+        TicketActivity(
+          id: 'act_004', ticketId: 'TICKET_001', type: TicketActivityType.commented,
+          performedBy: 'user_001', performedByName: 'Subri',
+          timestamp: DateTime.now().subtract(const Duration(hours: 4)),
+          description: 'Menambahkan komentar',
+        ),
+        TicketActivity(
+          id: 'act_005', ticketId: 'TICKET_001', type: TicketActivityType.commented,
+          performedBy: 'helpdesk_001', performedByName: 'Helpdesk Staff 1',
+          timestamp: DateTime.now().subtract(const Duration(hours: 2)),
+          description: 'Menambahkan komentar',
+        ),
+      ],
     ),
     Ticket(
       id: 'TICKET_002',
@@ -86,6 +120,14 @@ class MockData {
       createdAt: DateTime.now().subtract(const Duration(hours: 8)),
       attachments: [
         'https://picsum.photos/seed/printer1/400/300',
+      ],
+      history: [
+        TicketActivity(
+          id: 'act_006', ticketId: 'TICKET_002', type: TicketActivityType.created,
+          performedBy: 'user_002', performedByName: 'Jane Smith',
+          timestamp: DateTime.now().subtract(const Duration(hours: 8)),
+          description: 'Tiket dibuat',
+        ),
       ],
     ),
     Ticket(
@@ -109,6 +151,41 @@ class MockData {
           createdAt: DateTime.now().subtract(const Duration(days: 1)),
         ),
       ],
+      history: [
+        TicketActivity(
+          id: 'act_007', ticketId: 'TICKET_003', type: TicketActivityType.created,
+          performedBy: 'user_001', performedByName: 'Subri',
+          timestamp: DateTime.now().subtract(const Duration(days: 2)),
+          description: 'Tiket dibuat',
+        ),
+        TicketActivity(
+          id: 'act_008', ticketId: 'TICKET_003', type: TicketActivityType.assigned,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(days: 2, hours: 1)),
+          description: 'Ditugaskan kepada Administrator',
+          assignedToName: 'Administrator',
+        ),
+        TicketActivity(
+          id: 'act_009', ticketId: 'TICKET_003', type: TicketActivityType.statusChanged,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(days: 2, hours: 1)),
+          description: 'Status berubah dari Open ke In Progress',
+          fromStatus: TicketStatus.open, toStatus: TicketStatus.inProgress,
+        ),
+        TicketActivity(
+          id: 'act_010', ticketId: 'TICKET_003', type: TicketActivityType.commented,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(days: 1)),
+          description: 'Menambahkan komentar',
+        ),
+        TicketActivity(
+          id: 'act_011', ticketId: 'TICKET_003', type: TicketActivityType.statusChanged,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(days: 1)),
+          description: 'Status berubah dari In Progress ke Resolved',
+          fromStatus: TicketStatus.inProgress, toStatus: TicketStatus.resolved,
+        ),
+      ],
     ),
     Ticket(
       id: 'TICKET_004',
@@ -120,12 +197,48 @@ class MockData {
       createdBy: 'user_002',
       createdAt: DateTime.now().subtract(const Duration(days: 5)),
       resolvedAt: DateTime.now().subtract(const Duration(days: 3)),
+      history: [
+        TicketActivity(
+          id: 'act_012', ticketId: 'TICKET_004', type: TicketActivityType.created,
+          performedBy: 'user_002', performedByName: 'Jane Smith',
+          timestamp: DateTime.now().subtract(const Duration(days: 5)),
+          description: 'Tiket dibuat',
+        ),
+        TicketActivity(
+          id: 'act_013', ticketId: 'TICKET_004', type: TicketActivityType.assigned,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(days: 4)),
+          description: 'Ditugaskan kepada Helpdesk Staff 1',
+          assignedToName: 'Helpdesk Staff 1',
+        ),
+        TicketActivity(
+          id: 'act_014', ticketId: 'TICKET_004', type: TicketActivityType.statusChanged,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(days: 4)),
+          description: 'Status berubah dari Open ke In Progress',
+          fromStatus: TicketStatus.open, toStatus: TicketStatus.inProgress,
+        ),
+        TicketActivity(
+          id: 'act_015', ticketId: 'TICKET_004', type: TicketActivityType.statusChanged,
+          performedBy: 'helpdesk_001', performedByName: 'Helpdesk Staff 1',
+          timestamp: DateTime.now().subtract(const Duration(days: 3, hours: 2)),
+          description: 'Status berubah dari In Progress ke Resolved',
+          fromStatus: TicketStatus.inProgress, toStatus: TicketStatus.resolved,
+        ),
+        TicketActivity(
+          id: 'act_016', ticketId: 'TICKET_004', type: TicketActivityType.closed,
+          performedBy: 'admin_001', performedByName: 'Administrator',
+          timestamp: DateTime.now().subtract(const Duration(days: 3)),
+          description: 'Tiket ditutup',
+        ),
+      ],
     ),
   ];
 
   static final List<TicketNotification> notifications = [
     TicketNotification(
       id: 'notif_001',
+      userId: 'user_001',
       title: 'Tiket Update',
       message: 'Tiket "WiFi tidak terhubung" sedang ditangani',
       type: NotificationType.ticketUpdated,
@@ -135,6 +248,7 @@ class MockData {
     ),
     TicketNotification(
       id: 'notif_002',
+      userId: 'user_001',
       title: 'Tiket Resolved',
       message: 'Tiket "Email tidak bisa login" sudah diselesaikan',
       type: NotificationType.ticketResolved,

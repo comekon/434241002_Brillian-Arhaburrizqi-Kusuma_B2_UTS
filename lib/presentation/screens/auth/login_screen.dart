@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../../core/theme/app_theme.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -39,7 +40,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(authProvider.error ?? 'Login failed'),
-          backgroundColor: Theme.of(context).colorScheme.error,
+          backgroundColor: AppTheme.errorColor,
         ),
       );
     }
@@ -47,10 +48,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final authProvider = context.watch<AuthProvider>();
 
     return Scaffold(
+      backgroundColor: isDark ? AppTheme.darkBackground : AppTheme.background,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
@@ -60,20 +62,44 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 40),
-                Text(
-                  'Welcome Back!',
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
+                // Header container — dark mode: dark surface with subtle sky tint
+                Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: isDark
+                      ? BoxDecoration(
+                          color: AppTheme.darkSkyBlue,
+                          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                          border: Border.all(
+                            color: const Color(0xFF2A2A2A),
+                            width: 1.5,
+                          ),
+                        )
+                      : AppTheme.bentoBox(isDark: isDark, colorIndex: 4),
+                  child: Column(
+                    children: [
+                      Icon(
+                        Icons.confirmation_num_rounded,
+                        size: 48,
+                        color: isDark ? AppTheme.dkSky : AppTheme.openColor,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Welcome Back!',
+                        style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Sign in to continue',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+                        ),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
                   ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Sign in to continue',
-                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 32),
                 TextFormField(
@@ -127,20 +153,28 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 24),
+                // Sign-in button — dark mode: dkMintGreen bg, black text
                 ElevatedButton(
                   onPressed: authProvider.isLoading ? null : _login,
                   style: ElevatedButton.styleFrom(
+                    backgroundColor: isDark ? AppTheme.dkMintGreen : AppTheme.lime,
+                    foregroundColor: AppTheme.black,
                     padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                      side: isDark ? AppTheme.borderDark : AppTheme.border,
+                    ),
+                    elevation: 0,
                   ),
                   child: authProvider.isLoading
-                      ? const SizedBox(
+                      ? SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.black),
                         )
                       : const Text(
                           'Sign In',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                         ),
                 ),
                 const SizedBox(height: 24),
@@ -149,7 +183,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     Text(
                       'Don\'t have an account? ',
-                      style: TextStyle(color: colorScheme.onSurfaceVariant),
+                      style: TextStyle(
+                        color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+                      ),
                     ),
                     TextButton(
                       onPressed: () {
@@ -160,25 +196,32 @@ class _LoginScreenState extends State<LoginScreen> {
                   ],
                 ),
                 const SizedBox(height: 32),
+                // Demo accounts box — dark mode: dark surface with subtle lemon tint
                 Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+                  decoration: isDark
+                      ? BoxDecoration(
+                          color: AppTheme.darkLemon,
+                          borderRadius: BorderRadius.circular(AppTheme.borderRadius),
+                          border: Border.all(
+                            color: const Color(0xFF2A2A2A),
+                            width: 1.5,
+                          ),
+                        )
+                      : AppTheme.bentoBox(isDark: isDark, colorIndex: 7),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Demo Accounts:',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.bold,
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      _buildDemoAccount('admin / password', 'Admin'),
-                      _buildDemoAccount('helpdesk1 / password', 'Helpdesk'),
-                      _buildDemoAccount('subri / password', 'User'),
+                      _buildDemoAccount('admin / password', 'Admin', AppTheme.openColor),
+                      _buildDemoAccount('helpdesk1 / password', 'Helpdesk', AppTheme.inProgressColor),
+                      _buildDemoAccount('subri / password', 'User', AppTheme.resolvedColor),
                     ],
                   ),
                 ),
@@ -190,27 +233,40 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
-  Widget _buildDemoAccount(String credentials, String role) {
+  Widget _buildDemoAccount(String credentials, String role, Color roleColor) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Icon(Icons.account_circle, size: 16, color: Colors.grey.shade600),
+          Icon(
+            Icons.account_circle,
+            size: 16,
+            color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+          ),
           const SizedBox(width: 8),
           Text(
             credentials,
-            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            style: TextStyle(
+              fontSize: 12,
+              color: isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary,
+            ),
           ),
           const Spacer(),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
-              color: Colors.grey.shade200,
-              borderRadius: BorderRadius.circular(4),
+              color: roleColor,
+              borderRadius: BorderRadius.circular(AppTheme.borderRadius),
             ),
             child: Text(
               role,
-              style: TextStyle(fontSize: 10, color: Colors.grey.shade700),
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
           ),
         ],
