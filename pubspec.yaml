@@ -21,6 +21,12 @@ dependencies:
   supabase_flutter: ^2.12.4
   bcrypt: ^1.2.0
   uuid: ^4.5.3
+  flutter_launcher_icons: ^0.13.1
+
+flutter_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/eticketingicon.png"
 
 dev_dependencies:
   flutter_test:

@@ -3,8 +3,6 @@ import 'package:provider/provider.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/ticket_provider.dart';
-import '../../providers/notification_provider.dart';
-import '../../../domain/entities/notification.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/ticket.dart';
 import 'dart:io';
@@ -103,17 +101,7 @@ class _CreateTicketScreenState extends State<CreateTicketScreen> {
     if (!mounted) return;
 
     if (success) {
-      final notificationProvider = context.read<NotificationProvider>();
-      final admins = await authProvider.getAdminUsers();
-      for (final admin in admins) {
-        await notificationProvider.createNotification(
-          userId: admin.id,
-          title: 'Tiket Baru',
-          message: '${authProvider.user!.fullName} membuat tiket "${ticket.title}".',
-          type: NotificationType.ticketCreated,
-          ticketId: ticketProvider.tickets.first.id,
-        );
-      }
+      // Notifications are now handled server-side by the create-ticket Edge Function
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

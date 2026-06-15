@@ -4,10 +4,8 @@ import 'package:intl/intl.dart';
 import 'dart:io';
 import '../../providers/auth_provider.dart';
 import '../../providers/ticket_provider.dart';
-import '../../providers/notification_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/ticket.dart';
-import '../../../domain/entities/notification.dart';
 
 class TicketDetailScreen extends StatefulWidget {
   final String ticketId;
@@ -49,27 +47,7 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
     );
 
     if (success && mounted) {
-      final notificationProvider = context.read<NotificationProvider>();
-      final ticket = ticketProvider.selectedTicket!;
-
-      if (authProvider.user!.id != ticket.createdBy) {
-        await notificationProvider.createNotification(
-          userId: ticket.createdBy,
-          title: 'Komentar Baru',
-          message: '${authProvider.user!.fullName} menambahkan komentar pada tiket "${ticket.title}".',
-          type: NotificationType.commentAdded,
-          ticketId: ticket.id,
-        );
-      }
-      if (ticket.assignedTo != null && authProvider.user!.id != ticket.assignedTo) {
-        await notificationProvider.createNotification(
-          userId: ticket.assignedTo!,
-          title: 'Komentar Baru',
-          message: '${authProvider.user!.fullName} menambahkan komentar pada tiket "${ticket.title}".',
-          type: NotificationType.commentAdded,
-          ticketId: ticket.id,
-        );
-      }
+      // Notifications are now handled server-side by the add-comment Edge Function
 
       _commentController.clear();
       FocusScope.of(context).unfocus();
@@ -266,14 +244,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     subtitle: Text(user.email),
                     onTap: () {
                       Navigator.pop(context);
+                      // assign-ticket Edge Function handles notification server-side
                       ticketProvider.assignTicket(ticket.id, user.id);
-                      context.read<NotificationProvider>().createNotification(
-                        userId: user.id,
-                        title: 'Tiket Ditugaskan',
-                        message: 'Admin menugaskan tiket "${ticket.title}" kepada Anda.',
-                        type: NotificationType.ticketAssigned,
-                        ticketId: ticket.id,
-                      );
                     },
                   ),
                 );
@@ -327,26 +299,8 @@ class _TicketDetailScreenState extends State<TicketDetailScreen> {
                     ),
                     onTap: () async {
                       Navigator.pop(context);
-                      final success = await ticketProvider.updateTicketStatus(ticket.id, status);
-                      if (success) {
-                        final notifProvider = context.read<NotificationProvider>();
-                        await notifProvider.createNotification(
-                          userId: ticket.createdBy,
-                          title: 'Status Tiket Diubah',
-                          message: 'Tiket "${ticket.title}" statusnya berubah menjadi ${status.label}.',
-                          type: NotificationType.ticketUpdated,
-                          ticketId: ticket.id,
-                        );
-                        if (ticket.assignedTo != null) {
-                          await notifProvider.createNotification(
-                            userId: ticket.assignedTo!,
-                            title: 'Status Tiket Diubah',
-                            message: 'Tiket "${ticket.title}" statusnya berubah menjadi ${status.label}.',
-                            type: NotificationType.ticketUpdated,
-                            ticketId: ticket.id,
-                          );
-                        }
-                      }
+                      // escalate-ticket Edge Function handles notification server-side
+                      await ticketProvider.updateTicketStatus(ticket.id, status);
                     },
                   ),
                 );

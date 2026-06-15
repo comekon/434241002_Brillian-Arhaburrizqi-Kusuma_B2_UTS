@@ -1,0 +1,653 @@
+{
+	"info": {
+		"_postman_id": "e-ticketing-helpdesk-api",
+		"name": "E-Ticketing Helpdesk API",
+		"description": "Supabase Edge Functions for the E-Ticketing Helpdesk mobile app.\n\n## Authentication\nThis app uses custom auth (profiles table). To authenticate:\n1. Call **Login** in the Auth folder to get your user profile\n2. Copy the user `id` from the response\n3. Use that `id` as the `callerId` field in all Edge Function requests\n\n## Variables\n- `{{SUPABASE_URL}}` — your Supabase project URL\n- `{{SUPABASE_ANON_KEY}}` — your Supabase anon key\n- `{{CALLER_ID}}` — the authenticated user's profile id",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "SUPABASE_URL",
+			"value": "https://pcbssnedamssqkixbamr.supabase.co"
+		},
+		{
+			"key": "SUPABASE_ANON_KEY",
+			"value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBjYnNzbmVkYW1zc3FraXhiYW1yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0MjE4ODMsImV4cCI6MjA5NDk5Nzg4M30.RQVz-DqBH3WDXUfQDTze5ZlmvZf3Yg8w0xDyZ5wbf4Q"
+		},
+		{
+			"key": "CALLER_ID",
+			"value": ""
+		},
+		{
+			"key": "ACCESS_TOKEN",
+			"value": ""
+		}
+	],
+	"item": [
+		{
+			"name": "Auth",
+			"description": "Authentication endpoints. This app uses custom auth via the `profiles` table (not Supabase Auth).",
+			"item": [
+				{
+					"name": "Login",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"username\": \"admin\",\n\t\"password\": \"password\"\n}"
+						},
+						"url": {
+							"raw": "{{SUPABASE_URL}}/functions/v1/login",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"functions",
+								"v1",
+								"login"
+							]
+						},
+						"description": "Login with username and password. Returns a JWT token signed with JWT_SECRET. After login, the token is saved to {{ACCESS_TOKEN}} and the user id is saved to {{CALLER_ID}} for use in subsequent Edge Function calls."
+					},
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const res = pm.response.json();",
+									"",
+									"if (pm.response.code === 200 && res.success) {",
+									"    pm.collectionVariables.set(\"ACCESS_TOKEN\", res.token);",
+									"    pm.collectionVariables.set(\"CALLER_ID\", res.user.id);",
+									"    pm.environment.set(\"ACCESS_TOKEN\", res.token);",
+									"    pm.environment.set(\"CALLER_ID\", res.user.id);",
+									"    console.log(\"Logged in as: \" + res.user.username + \" (\" + res.user.role + \")\");",
+									"    console.log(\"ACCESS_TOKEN saved\");",
+									"    console.log(\"CALLER_ID saved: \" + res.user.id);",
+									"} else {",
+									"    console.log(\"Login failed: \" + (res.error || \"Unknown error\"));",
+									"}"
+								]
+							}
+						}
+					],
+					"response": [
+						{
+							"name": "Success - Admin user",
+							"originalRequest": {
+								"method": "POST",
+								"url": {
+									"raw": "{{SUPABASE_URL}}/functions/v1/login"
+								}
+							},
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"token\": \"eyJhbGciOiJIUzI1NiIs...\",\n\t\"user\": {\n\t\t\"id\": \"a1b2c3d4-e5f6-7890-abcd-ef1234567890\",\n\t\t\"username\": \"admin\",\n\t\t\"role\": \"admin\"\n\t}\n}"
+						},
+						{
+							"name": "Error - Invalid credentials",
+							"originalRequest": {
+								"method": "POST",
+								"url": {
+									"raw": "{{SUPABASE_URL}}/functions/v1/login"
+								}
+							},
+							"status": "Unauthorized",
+							"code": 401,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Invalid username or password\"\n}"
+						}
+					]
+				},
+				{
+					"name": "Get Helpdesk Users",
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Authorization",
+								"value": "Bearer {{SUPABASE_ANON_KEY}}"
+							}
+						],
+						"url": {
+							"raw": "{{SUPABASE_URL}}/rest/v1/profiles?select=id,full_name,email,role&role=eq.helpdesk",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"rest",
+								"v1",
+								"profiles"
+							],
+							"query": [
+								{
+									"key": "select",
+									"value": "id,full_name,email,role"
+								},
+								{
+									"key": "role",
+									"value": "eq.helpdesk"
+								}
+							]
+						},
+						"description": "Get all helpdesk users. Used by the admin to pick who to assign a ticket to. Copy a helpdesk user's `id` for the assign-ticket function."
+					},
+					"response": [
+						{
+							"name": "Success",
+							"status": "OK",
+							"code": 200,
+							"body": "[\n\t{\n\t\t\"id\": \"f7e6d5c4-b3a2-1098-7654-321fedcba098\",\n\t\t\"full_name\": \"Helpdesk One\",\n\t\t\"email\": \"helpdesk1@example.com\",\n\t\t\"role\": \"helpdesk\"\n\t}\n]"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "create-ticket",
+			"description": "Create a new support ticket. Validates input, inserts the ticket, logs activity, and notifies all admin users. Available to any authenticated user.",
+			"item": [
+				{
+					"name": "Create Ticket",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"callerId\": \"{{CALLER_ID}}\",\n\t\"title\": \"Monitor tidak menyala\",\n\t\"description\": \"Monitor di ruang meeting lantai 2 tidak mau menyala sejak pagi. Sudah dicoba ganti kabel power tetap tidak ada respon.\",\n\t\"category\": \"Hardware\",\n\t\"priority\": \"high\"\n}"
+						},
+						"url": {
+							"raw": "{{SUPABASE_URL}}/functions/v1/create-ticket",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"functions",
+								"v1",
+								"create-ticket"
+							]
+						},
+						"description": "**POST** `/functions/v1/create-ticket`\n\nCreates a new ticket. The `callerId` must be a valid profile id.\n\n**Request body:**\n| Field | Type | Required | Validation |\n|-------|------|----------|------------|\n| callerId | string | ✅ | Must exist in profiles table |\n| title | string | ✅ | 5-200 characters |\n| description | string | ✅ | Min 20 characters |\n| category | string | ✅ | General, Hardware, Software, Network, Account, Other |\n| priority | string | ✅ | low, medium, high, urgent |\n\n**Side effects:**\n- Inserts `ticket_activities` row (type: `created`)\n- Inserts `notifications` rows for all admin users"
+					},
+					"response": [
+						{
+							"name": "201 - Success",
+							"status": "Created",
+							"code": 201,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"data\": {\n\t\t\"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\t\"title\": \"Monitor tidak menyala\",\n\t\t\"description\": \"Monitor di ruang meeting lantai 2 tidak mau menyala sejak pagi.\",\n\t\t\"category\": \"Hardware\",\n\t\t\"status\": \"open\",\n\t\t\"priority\": \"high\",\n\t\t\"created_by\": \"{{CALLER_ID}}\",\n\t\t\"assigned_to\": null,\n\t\t\"created_at\": \"2025-06-04T10:30:00.000Z\",\n\t\t\"updated_at\": null,\n\t\t\"resolved_at\": null,\n\t\t\"comments\": [],\n\t\t\"attachments\": [],\n\t\t\"history\": [\n\t\t\t{\n\t\t\t\t\"id\": \"act-001\",\n\t\t\t\t\"ticket_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\t\t\t\"activity_type\": \"created\",\n\t\t\t\t\"performed_by\": \"{{CALLER_ID}}\",\n\t\t\t\t\"performed_by_name\": \"John Doe\",\n\t\t\t\t\"description\": \"Tiket dibuat\",\n\t\t\t\t\"from_status\": null,\n\t\t\t\t\"to_status\": null,\n\t\t\t\t\"assigned_to_name\": null,\n\t\t\t\t\"created_at\": \"2025-06-04T10:30:00.000Z\"\n\t\t\t}\n\t\t]\n\t}\n}"
+						},
+						{
+							"name": "400 - Validation error",
+							"status": "Bad Request",
+							"code": 400,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Title must be between 5 and 200 characters\"\n}"
+						},
+						{
+							"name": "401 - Caller not found",
+							"status": "Unauthorized",
+							"code": 401,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Caller not found\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "assign-ticket",
+			"description": "Assign a ticket to a helpdesk agent. Admin only. Updates ticket status to `inProgress`, logs activity, and notifies the assigned helpdesk user.",
+			"item": [
+				{
+					"name": "Assign Ticket",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"ticketId\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\"helpdeskId\": \"f7e6d5c4-b3a2-1098-7654-321fedcba098\",\n\t\"callerId\": \"{{CALLER_ID}}\"\n}"
+						},
+						"url": {
+							"raw": "{{SUPABASE_URL}}/functions/v1/assign-ticket",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"functions",
+								"v1",
+								"assign-ticket"
+							]
+						},
+						"description": "**POST** `/functions/v1/assign-ticket`\n\n**Required role:** admin\n\n**Request body:**\n| Field | Type | Required | Notes |\n|-------|------|----------|-------|\n| ticketId | string | ✅ | Must exist and not yet assigned |\n| helpdeskId | string | ✅ | Must be a user with role `helpdesk` or `admin` |\n| callerId | string | ✅ | Must have role `admin` |\n\n**Side effects:**\n- Updates ticket: `assigned_to`, `status` → `inProgress`\n- Inserts `ticket_activities` row (type: `assigned`)\n- Inserts `notifications` row for the assigned helpdesk user"
+					},
+					"response": [
+						{
+							"name": "200 - Success",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"data\": {\n\t\t\"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\t\"title\": \"Monitor tidak menyala\",\n\t\t\"description\": \"Monitor di ruang meeting lantai 2...\",\n\t\t\"category\": \"Hardware\",\n\t\t\"status\": \"inProgress\",\n\t\t\"priority\": \"high\",\n\t\t\"created_by\": \"{{CALLER_ID}}\",\n\t\t\"assigned_to\": \"f7e6d5c4-b3a2-1098-7654-321fedcba098\",\n\t\t\"created_at\": \"2025-06-04T10:30:00.000Z\",\n\t\t\"updated_at\": \"2025-06-04T11:00:00.000Z\",\n\t\t\"resolved_at\": null,\n\t\t\"comments\": [],\n\t\t\"attachments\": [],\n\t\t\"history\": [\n\t\t\t{\n\t\t\t\t\"id\": \"act-001\",\n\t\t\t\t\"activity_type\": \"created\",\n\t\t\t\t\"performed_by_name\": \"John Doe\",\n\t\t\t\t\"description\": \"Tiket dibuat\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"id\": \"act-002\",\n\t\t\t\t\"activity_type\": \"assigned\",\n\t\t\t\t\"performed_by_name\": \"Admin User\",\n\t\t\t\t\"description\": \"Ditugaskan kepada Helpdesk One\",\n\t\t\t\t\"assigned_to_name\": \"Helpdesk One\"\n\t\t\t}\n\t\t]\n\t}\n}"
+						},
+						{
+							"name": "403 - Not admin",
+							"status": "Forbidden",
+							"code": 403,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Forbidden: only admins can assign tickets\"\n}"
+						},
+						{
+							"name": "409 - Already assigned",
+							"status": "Conflict",
+							"code": 409,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Ticket is already assigned\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "escalate-ticket",
+			"description": "Change a ticket's status (open → inProgress → resolved → closed). Admin or helpdesk only. Helpdesk can only change status of tickets assigned to them. Logs activity and notifies the ticket creator and assigned helpdesk.",
+			"item": [
+				{
+					"name": "Change Ticket Status",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"ticketId\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\"status\": \"resolved\",\n\t\"callerId\": \"{{CALLER_ID}}\"\n}"
+						},
+						"url": {
+							"raw": "{{SUPABASE_URL}}/functions/v1/escalate-ticket",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"functions",
+								"v1",
+								"escalate-ticket"
+							]
+						},
+						"description": "**POST** `/functions/v1/escalate-ticket`\n\n**Required role:** admin or helpdesk\n\n**Request body:**\n| Field | Type | Required | Notes |\n|-------|------|----------|-------|\n| ticketId | string | ✅ | Must exist |\n| status | string | ✅ | One of: `open`, `inProgress`, `resolved`, `closed` |\n| callerId | string | ✅ | Must have role `admin` or `helpdesk` |\n\n**Access control:**\n- `admin` — can change any ticket's status\n- `helpdesk` — can only change tickets assigned to themselves\n\n**Side effects:**\n- Updates ticket status (sets `resolved_at` if status is `resolved`)\n- Inserts `ticket_activities` row (type: `statusChanged` or `closed`)\n- Inserts `notifications` rows for ticket creator and assigned helpdesk"
+					},
+					"response": [
+						{
+							"name": "200 - Success",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"data\": {\n\t\t\"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\t\"title\": \"Monitor tidak menyala\",\n\t\t\"status\": \"resolved\",\n\t\t\"resolved_at\": \"2025-06-04T14:00:00.000Z\",\n\t\t\"history\": [\n\t\t\t{\n\t\t\t\t\"activity_type\": \"created\",\n\t\t\t\t\"description\": \"Tiket dibuat\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"activity_type\": \"assigned\",\n\t\t\t\t\"description\": \"Ditugaskan kepada Helpdesk One\"\n\t\t\t},\n\t\t\t{\n\t\t\t\t\"activity_type\": \"statusChanged\",\n\t\t\t\t\"performed_by_name\": \"Helpdesk One\",\n\t\t\t\t\"description\": \"Status berubah dari inProgress ke resolved\",\n\t\t\t\t\"from_status\": \"inProgress\",\n\t\t\t\t\"to_status\": \"resolved\"\n\t\t\t}\n\t\t]\n\t}\n}"
+						},
+						{
+							"name": "403 - Helpdesk not assigned",
+							"status": "Forbidden",
+							"code": 403,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Forbidden: you can only modify tickets assigned to you\"\n}"
+						},
+						{
+							"name": "409 - Same status",
+							"status": "Conflict",
+							"code": 409,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Ticket is already \\\"resolved\\\"\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "add-comment",
+			"description": "Add a comment to a ticket. Any authenticated user can comment (callerId must match userId). Cannot comment on closed tickets. Logs activity and notifies the ticket creator and assigned helpdesk.",
+			"item": [
+				{
+					"name": "Add Comment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"ticketId\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\"userId\": \"{{CALLER_ID}}\",\n\t\"userName\": \"John Doe\",\n\t\"content\": \"Sudah dicek, ternyata kabel VGA-nya longgar. Sudah diperbaiki dan monitor normal kembali.\",\n\t\"callerId\": \"{{CALLER_ID}}\"\n}"
+						},
+						"url": {
+							"raw": "{{SUPABASE_URL}}/functions/v1/add-comment",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"functions",
+								"v1",
+								"add-comment"
+							]
+						},
+						"description": "**POST** `/functions/v1/add-comment`\n\n**Required role:** any authenticated user (callerId must equal userId)\n\n**Request body:**\n| Field | Type | Required | Notes |\n|-------|------|----------|-------|\n| ticketId | string | ✅ | Must exist, must not be `closed` |\n| userId | string | ✅ | Must match `callerId` |\n| userName | string | ❌ | Display name (falls back to profile full_name) |\n| content | string | ✅ | 1-5000 characters, trimmed |\n| callerId | string | ✅ | Must match `userId` |\n\n**Side effects:**\n- Inserts `comments` row\n- Updates ticket `updated_at`\n- Inserts `ticket_activities` row (type: `commented`)\n- Inserts `notifications` rows for ticket creator and assigned helpdesk (excluding commenter)"
+					},
+					"response": [
+						{
+							"name": "200 - Success",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"data\": {\n\t\t\"id\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\t\"title\": \"Monitor tidak menyala\",\n\t\t\"status\": \"inProgress\",\n\t\t\"comments\": [\n\t\t\t{\n\t\t\t\t\"id\": \"cmt-001\",\n\t\t\t\t\"ticket_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\t\t\t\"user_id\": \"{{CALLER_ID}}\",\n\t\t\t\t\"user_name\": \"John Doe\",\n\t\t\t\t\"content\": \"Sudah dicek, ternyata kabel VGA-nya longgar.\",\n\t\t\t\t\"is_internal\": false,\n\t\t\t\t\"created_at\": \"2025-06-04T12:00:00.000Z\"\n\t\t\t}\n\t\t],\n\t\t\"history\": [\n\t\t\t{\n\t\t\t\t\"activity_type\": \"commented\",\n\t\t\t\t\"performed_by_name\": \"John Doe\",\n\t\t\t\t\"description\": \"Menambahkan komentar\"\n\t\t\t}\n\t\t]\n\t}\n}"
+						},
+						{
+							"name": "403 - callerId ≠ userId",
+							"status": "Forbidden",
+							"code": 403,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Caller ID does not match user ID\"\n}"
+						},
+						{
+							"name": "409 - Ticket closed",
+							"status": "Conflict",
+							"code": 409,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Cannot add comments to a closed ticket\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "upload-attachment",
+			"description": "Upload a file attachment to a ticket. File is sent as base64-encoded string. Only the ticket creator, assigned helpdesk, or admin can upload. Max 5MB, restricted MIME types.",
+			"item": [
+				{
+					"name": "Upload Attachment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"ticketId\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\"callerId\": \"{{CALLER_ID}}\",\n\t\"fileName\": \"photo_evidence.jpg\",\n\t\"fileDataBase64\": \"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==\",\n\t\"contentType\": \"image/jpeg\"\n}"
+						},
+						"url": {
+							"raw": "{{SUPABASE_URL}}/functions/v1/upload-attachment",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"functions",
+								"v1",
+								"upload-attachment"
+							]
+						},
+						"description": "**POST** `/functions/v1/upload-attachment`\n\n**Required role:** ticket creator, assigned helpdesk, or admin\n\n**Request body:**\n| Field | Type | Required | Notes |\n|-------|------|----------|-------|\n| ticketId | string | ✅ | Must exist |\n| callerId | string | ✅ | Must be creator, assignee, or admin |\n| fileName | string | ✅ | Original file name with extension |\n| fileDataBase64 | string | ✅ | Base64-encoded file content, max 5MB |\n| contentType | string | ❌ | MIME type. Allowed: `image/jpeg`, `image/png`, `image/gif`, `image/webp`, `application/pdf`. Default: `application/octet-stream` (will be rejected) |\n\n**Side effects:**\n- Uploads file to Supabase Storage bucket `attachments` at path `{ticketId}/{uuid}.{ext}`\n- Inserts `attachments` row with public URL"
+					},
+					"response": [
+						{
+							"name": "201 - Success",
+							"status": "Created",
+							"code": 201,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"data\": {\n\t\t\"attachment\": {\n\t\t\t\"id\": \"att-001\",\n\t\t\t\"ticket_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n\t\t\t\"file_url\": \"https://pcbssnedamssqkixbamr.supabase.co/storage/v1/object/public/attachments/550e8400-e29b-41d4-a716-446655440000/a1b2c3d4-e5f6-7890-abcd-ef1234567890.jpg\",\n\t\t\t\"file_name\": \"photo_evidence.jpg\"\n\t\t},\n\t\t\"storagePath\": \"550e8400-e29b-41d4-a716-446655440000/a1b2c3d4-e5f6-7890-abcd-ef1234567890.jpg\"\n\t}\n}"
+						},
+						{
+							"name": "400 - Invalid MIME type",
+							"status": "Bad Request",
+							"code": 400,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"File type \\\"application/octet-stream\\\" not allowed. Allowed: image/jpeg, image/png, image/gif, image/webp, application/pdf\"\n}"
+						},
+						{
+							"name": "403 - Not authorized for this ticket",
+							"status": "Forbidden",
+							"code": 403,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Forbidden: you cannot upload attachments to this ticket\"\n}"
+						}
+					]
+				}
+			]
+		},
+		{
+			"name": "get-dashboard-stats",
+			"description": "Get aggregated ticket statistics for the dashboard. Returns counts grouped by status and priority. Data is filtered by role: users see their own tickets, helpdesk sees assigned tickets, admins see everything.",
+			"item": [
+				{
+					"name": "Get Dashboard Stats",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer {{SUPABASE_ANON_KEY}}"
+							},
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "apikey",
+								"value": "{{SUPABASE_ANON_KEY}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"callerId\": \"{{CALLER_ID}}\"\n}"
+						},
+						"url": {
+							"raw": "{{SUPABASE_URL}}/functions/v1/get-dashboard-stats",
+							"host": [
+								"{{SUPABASE_URL}}"
+							],
+							"path": [
+								"functions",
+								"v1",
+								"get-dashboard-stats"
+							]
+						},
+						"description": "**POST** `/functions/v1/get-dashboard-stats`\n\n**Required role:** any authenticated user\n\n**Request body:**\n| Field | Type | Required | Notes |\n|-------|------|----------|-------|\n| callerId | string | ✅ | Must exist in profiles table |\n\n**Role-based filtering:**\n- `user` — counts only tickets where `created_by = callerId`\n- `helpdesk` — counts only tickets where `assigned_to = callerId`\n- `admin` — counts all tickets\n\n**Response `data.byStatus`:**\n| Key | Description |\n|-----|------------|\n| open | Count of open tickets |\n| inProgress | Count of in-progress tickets |\n| resolved | Count of resolved tickets |\n| closed | Count of closed tickets |\n| total | Total count of all tickets |\n\n**Response `data.byPriority`:**\n| Key | Description |\n|-----|------------|\n| low | Count of low priority tickets |\n| medium | Count of medium priority tickets |\n| high | Count of high priority tickets |\n| urgent | Count of urgent tickets |"
+					},
+					"response": [
+						{
+							"name": "200 - Admin stats",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"data\": {\n\t\t\"role\": \"admin\",\n\t\t\"byStatus\": {\n\t\t\t\"open\": 5,\n\t\t\t\"inProgress\": 3,\n\t\t\t\"resolved\": 12,\n\t\t\t\"closed\": 8,\n\t\t\t\"total\": 28\n\t\t},\n\t\t\"byPriority\": {\n\t\t\t\"low\": 4,\n\t\t\t\"medium\": 10,\n\t\t\t\"high\": 8,\n\t\t\t\"urgent\": 6\n\t\t}\n\t}\n}"
+						},
+						{
+							"name": "200 - Regular user stats",
+							"status": "OK",
+							"code": 200,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": true,\n\t\"data\": {\n\t\t\"role\": \"user\",\n\t\t\"byStatus\": {\n\t\t\t\"open\": 1,\n\t\t\t\"inProgress\": 1,\n\t\t\t\"resolved\": 2,\n\t\t\t\"closed\": 0,\n\t\t\t\"total\": 4\n\t\t},\n\t\t\"byPriority\": {\n\t\t\t\"low\": 1,\n\t\t\t\"medium\": 2,\n\t\t\t\"high\": 1,\n\t\t\t\"urgent\": 0\n\t\t}\n\t}\n}"
+						},
+						{
+							"name": "401 - Caller not found",
+							"status": "Unauthorized",
+							"code": 401,
+							"header": [
+								{
+									"key": "Content-Type",
+									"value": "application/json"
+								}
+							],
+							"body": "{\n\t\"success\": false,\n\t\"error\": \"Caller not found\"\n}"
+						}
+					]
+				}
+			]
+		}
+	]
+}

@@ -1,0 +1,12 @@
+{
+	"compilerOptions": {
+		"allowJs": true,
+		"strict": true,
+		"noImplicitAny": false,
+		"lib": ["deno.ns", "deno.unstable"],
+		"types": []
+	},
+	"imports": {
+		"@supabase/supabase-js": "jsr:@supabase/supabase-js@2"
+	}
+}
