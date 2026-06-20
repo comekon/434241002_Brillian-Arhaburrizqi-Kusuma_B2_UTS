@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/ticket_provider.dart';
-import '../../providers/theme_provider.dart';
 import '../../providers/notification_provider.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/entities/ticket.dart';
@@ -752,7 +751,6 @@ class _ProfileTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final user = context.read<AuthProvider>().user;
-    final themeProvider = context.watch<ThemeProvider>();
     final textMutedColor = isDark ? AppTheme.darkTextSecondary : AppTheme.textSecondary;
 
     return SafeArea(
@@ -794,13 +792,14 @@ class _ProfileTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            _buildSectionTitle(context, 'Preferences', textMutedColor),
-            _buildSettingsCard([
-              _buildThemeTile(context, themeProvider),
-            ], isDark, 6), // peach
-            const SizedBox(height: 16),
             _buildSectionTitle(context, 'Account', textMutedColor),
             _buildSettingsCard([
+              _buildListTile(
+                icon: Icons.settings_outlined,
+                title: 'Settings',
+                subtitle: 'Theme, preferences & more',
+                onTap: () => Navigator.pushNamed(context, '/settings'),
+              ),
               _buildListTile(
                 icon: Icons.person_outline,
                 title: 'Edit Profile',
@@ -902,17 +901,6 @@ class _ProfileTab extends StatelessWidget {
       subtitle: subtitle != null ? Text(subtitle) : null,
       trailing: const Icon(Icons.chevron_right),
       onTap: onTap,
-    );
-  }
-
-  Widget _buildThemeTile(BuildContext context, themeProvider) {
-    return ListTile(
-      leading: const Icon(Icons.dark_mode_outlined),
-      title: const Text('Dark Mode'),
-      trailing: Switch(
-        value: themeProvider.isDarkMode,
-        onChanged: (_) => themeProvider.toggleTheme(),
-      ),
     );
   }
 }

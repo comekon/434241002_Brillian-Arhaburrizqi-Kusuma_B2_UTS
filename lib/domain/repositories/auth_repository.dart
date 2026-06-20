@@ -9,4 +9,5 @@ abstract class AuthRepository {
   Future<List<User>> getHelpdeskUsers();
   Future<List<User>> getAdminUsers();
   Future<void> updatePassword(String userId, String currentPassword, String newPassword);
+  Future<User> updateProfile(String userId, {String? fullName, String? email});
 }

@@ -71,11 +71,12 @@ Deno.serve(async (req) => {
 			);
 		}
 
-		// Look up user by username
+		// Look up user by username (fetch full profile for response,
+		// plus password_hash for verification)
 		const admin = createAdminClient();
 		const { data: users, error: fetchError } = await admin
 			.from("profiles")
-			.select("id, username, role, password_hash")
+			.select("*")
 			.eq("username", username)
 			.limit(1);
 
@@ -138,15 +139,14 @@ Deno.serve(async (req) => {
 			jwtSecret,
 		);
 
+		// Strip password_hash before returning the profile to the client.
+		const { password_hash: _omitted, ...safeProfile } = user;
+
 		return new Response(
 			JSON.stringify({
 				success: true,
 				token,
-				user: {
-					id: user.id,
-					username: user.username,
-					role: user.role,
-				},
+				data: safeProfile,
 			}),
 			{
 				status: 200,

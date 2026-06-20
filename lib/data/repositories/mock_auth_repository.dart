@@ -79,4 +79,21 @@ class MockAuthRepository implements AuthRepository {
     await Future.delayed(const Duration(milliseconds: 300));
     return MockData.users.where((u) => u.role == UserRole.admin).toList();
   }
+
+  @override
+  Future<User> updateProfile(String userId, {String? fullName, String? email}) async {
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    final index = MockData.users.indexWhere((u) => u.id == userId);
+    if (index == -1) throw Exception('User not found');
+
+    final updated = MockData.users[index].copyWith(
+      fullName: fullName ?? MockData.users[index].fullName,
+      email: email ?? MockData.users[index].email,
+    );
+
+    MockData.users[index] = updated;
+    MockData.currentUser = updated;
+    return updated;
+  }
 }

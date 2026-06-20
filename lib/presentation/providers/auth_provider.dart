@@ -136,10 +136,10 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      await Future.delayed(const Duration(milliseconds: 500));
-      _user = _user!.copyWith(
-        fullName: fullName ?? _user!.fullName,
-        email: email ?? _user!.email,
+      _user = await _authRepository.updateProfile(
+        _user!.id,
+        fullName: fullName,
+        email: email,
       );
       _error = null;
       return true;

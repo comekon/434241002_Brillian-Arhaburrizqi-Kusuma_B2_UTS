@@ -17,6 +17,7 @@ import 'presentation/screens/notification/notifications_screen.dart';
 import 'presentation/screens/profile/change_password_screen.dart';
 import 'presentation/screens/profile/edit_profile_screen.dart';
 import 'presentation/screens/profile/about_screen.dart';
+import 'presentation/screens/settings/settings_screen.dart';
 
 const String _supabaseUrl = 'https://pcbssnedamssqkixbamr.supabase.co';
 const String _supabaseAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBjYnNzbmVkYW1zc3FraXhiYW1yIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk0MjE4ODMsImV4cCI6MjA5NDk5Nzg4M30.RQVz-DqBH3WDXUfQDTze5ZlmvZf3Yg8w0xDyZ5wbf4Q';
@@ -80,6 +81,8 @@ class MyApp extends StatelessWidget {
                   return MaterialPageRoute(builder: (_) => const EditProfileScreen());
                 case '/about':
                   return MaterialPageRoute(builder: (_) => const AboutScreen());
+                case '/settings':
+                  return MaterialPageRoute(builder: (_) => const SettingsScreen());
                 default:
                   return MaterialPageRoute(
                     builder: (_) => Scaffold(
